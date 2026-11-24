@@ -1,0 +1,11 @@
+{{- if .Values.errorShield.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "litellm.fullname" . }}-errorshield
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+data:
+  error_shield.py: |-
+{{ .Files.Get "files/error_shield.py" | indent 4 }}
+{{- end }}
