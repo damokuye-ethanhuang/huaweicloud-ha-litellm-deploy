@@ -1,0 +1,34 @@
+{{- if and .Values.gateway.enabled .Values.gateway.envoyProxy.enabled }}
+{{- $fullName := include "litellm.fullname" . }}
+# EnvoyProxy carries the CCE ELB parameters. The add-on's mutating webhook
+# reads kubernetes.io/elb.envoy.autocreate from this object when it creates the
+# Envoy Service, so the ELB is internal with an explicit frontend/backend
+# subnet instead of whatever the add-on defaults happen to be.
+#
+# Only applied when gateway.envoyProxy.enabled=true (the renderer sets it from
+# Terraform's gateway_elb output); a Gateway without it still works, but its
+# ELB is then the add-on's default.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: {{ .Values.gateway.envoyProxy.name | default (printf "%s-proxy" $fullName) }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: LoadBalancer
+        externalTrafficPolicy: Cluster
+        {{- with .Values.gateway.envoyProxy.annotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      {{- with .Values.gateway.envoyProxy.envoyImage }}
+      envoyDeployment:
+        container:
+          image: {{ . | quote }}
+      {{- end }}
+{{- end }}

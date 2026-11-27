@@ -1,0 +1,90 @@
+<mxGraphModel dx="1200" dy="1400" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1300" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+
+    <mxCell id="title" value="LiteLLM on Huawei Cloud — gateway 模式部署流程（待审阅）" style="text;html=1;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="300" y="10" width="600" height="30" as="geometry" />
+    </mxCell>
+
+    <mxCell id="A" value="0. 准备输入&#10;deploy-inputs.yaml（项目/owner/SWR/bastion CIDR）&#10;.local/secrets/hw.env（AK/SK）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="60" width="340" height="70" as="geometry" />
+    </mxCell>
+
+    <mxCell id="B" value="1. preflight&#10;0 blocking；渲染 terraform.tfvars / helm-values / models" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="170" width="340" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="C" value="2. plan&#10;保存 tfplan：47 基础资源 + CCE addon（gateway 模式）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="270" width="340" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="D" value="人工审阅&#10;批准？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="450" y="370" width="200" height="90" as="geometry" />
+    </mxCell>
+
+    <mxCell id="STOP" value="停止&#10;修改输入/计划后重跑 preflight" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="760" y="385" width="220" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="E" value="3. apply-infra（20–40 分钟）&#10;VPC/子网/SG/地址组 → CCE 3 节点 → CCE addon envoy-gateway 1.0.52 → RDS/DCS/堡垒机/EIP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="350" y="500" width="400" height="80" as="geometry" />
+    </mxCell>
+
+    <mxCell id="F" value="4. bastion-key + SSH 验证&#10;生成/写入私钥，确认 kubectl 可用" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="620" width="340" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="G" value="5. mirror-image 1.106.3 → SWR&#10;已有同 tag 镜像可跳过（上次残留可复用）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="720" width="340" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="H" value="6. deploy-app（Helm，经堡垒机）&#10;migration job → 3/3 Ready；创建 Gateway litellm-gateway + EnvoyProxy（内网 ELB 注解 + SWR Envoy 镜像）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="350" y="820" width="400" height="80" as="geometry" />
+    </mxCell>
+
+    <mxCell id="I" value="7. gateway 阶段&#10;Envoy Pod Ready → Gateway Programmed=True → 读取 ELB 私网IP → /health/readiness" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="350" y="940" width="400" height="80" as="geometry" />
+    </mxCell>
+
+    <mxCell id="J" value="8. mock 上游 + 两个模型&#10;mock-alpha / mock-beta，每个 200 字，JSON + SSE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="1060" width="340" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="K" value="9. verify（验收）&#10;无 x-litellm-* / 有 x-hwc-call-id / SSE 完整 / /v1/models" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="1160" width="340" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="L" value="10. 结束（按你指令决定是否 destroy）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="380" y="1260" width="340" height="50" as="geometry" />
+    </mxCell>
+
+    <mxCell id="noteE" value="apply 内部顺序：&#10;1) 网络/安全组/地址组&#10;2) CCE 集群（v1.36）&#10;3) huaweicloud_cce_addon.envoy_gateway&#10;4) RDS/DCS/堡垒机/EIP&#10;5) 校验 GatewayClass envoy-gateway" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;dashed=1;" vertex="1" parent="1">
+      <mxGeometry x="780" y="500" width="290" height="120" as="geometry" />
+    </mxCell>
+
+    <mxCell id="noteI" value="Programmed=False 时先查：&#10;1) Envoy image 是否 SWR（不是 docker.io）&#10;2) EnvoyProxy 的 elb.envoy.autocreate 注解&#10;3) kubectl describe gateway / Envoy Pod 事件" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;dashed=1;" vertex="1" parent="1">
+      <mxGeometry x="780" y="930" width="290" height="110" as="geometry" />
+    </mxCell>
+
+    <mxCell id="noteK" value="验收判据（必须逐条给原始输出）：&#10;• /v1/models 列出 mock-alpha/beta&#10;• 非流式恰好 200 字，两模型文本不同&#10;• 流式 data: 事件完整、[DONE] 出现&#10;• 响应头无 x-litellm-* / llm_provider-*&#10;• x-hwc-call-id 存在" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;dashed=1;" vertex="1" parent="1">
+      <mxGeometry x="60" y="1160" width="300" height="120" as="geometry" />
+    </mxCell>
+
+    <mxCell id="eAB" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="A" target="B"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eBC" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="B" target="C"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eCD" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="C" target="D"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eDStop" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;" edge="1" parent="1" source="D" target="STOP"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eDE" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;fontSize=12;" edge="1" parent="1" source="D" target="E"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eEF" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="E" target="F"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eFG" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="F" target="G"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eGH" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="G" target="H"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eHI" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="H" target="I"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eIJ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="I" target="J"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eJK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="J" target="K"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eKL" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;strokeWidth=2;" edge="1" parent="1" source="K" target="L"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eNoteE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;strokeColor=#666666;" edge="1" parent="1" source="E" target="noteE"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eNoteI" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;strokeColor=#d6b656;" edge="1" parent="1" source="I" target="noteI"><mxGeometry relative="1" as="geometry" /></mxCell>
+    <mxCell id="eNoteK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;strokeColor=#666666;" edge="1" parent="1" source="K" target="noteK"><mxGeometry relative="1" as="geometry" /></mxCell>
+  </root>
+</mxGraphModel>

@@ -1,0 +1,26 @@
+{{- if and .Values.gateway.enabled .Values.gateway.responseHeaderWhitelist.enabled }}
+# Response-header allow-list, enforced by Envoy's Lua filter (see
+# files/response_headers.lua). Anything not on the list is dropped before the
+# response leaves the gateway, so x-litellm-* and llm_provider-* headers cannot
+# leak to callers, including ones added by future LiteLLM releases. The
+# correlation id is renamed in place (x-litellm-call-id -> x-hwc-call-id).
+#
+# Attached to the Gateway, so it covers every route behind it. If a future
+# version needs it only on the API paths, retarget to the HTTPRoute instead --
+# the script already scopes cookie/CSP headers to /ui, /login and /sso.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: {{ include "litellm.fullname" . }}-response-headers
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ include "litellm.gatewayName" . }}
+  lua:
+    - type: Inline
+      inline: |
+{{ .Files.Get "files/response_headers.lua" | indent 8 }}
+{{- end }}

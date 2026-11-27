@@ -1,0 +1,46 @@
+{{- if .Values.gateway.enabled }}
+{{- if and .Values.gateway.tls.enabled (not .Values.gateway.tls.secretName) }}
+{{- fail "gateway.tls.enabled=true requires gateway.tls.secretName (a kubernetes.io/tls Secret)" }}
+{{- end }}
+{{- $fullName := include "litellm.fullname" . }}
+# Gateway API entry point. On CCE this is served by the Envoy Gateway add-on:
+# the add-on creates the ELB and its listeners from this spec, so the gateway
+# listener port is also the ELB listener port. TLS terminates at the ELB with
+# the certificate in `tls.secretName` (the add-on reads it from the Secret).
+#
+# Mutually exclusive with ingress.* (templates/ingress.yaml is skipped when
+# gateway.enabled is set).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ include "litellm.gatewayName" . }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  gatewayClassName: {{ .Values.gateway.className | quote }}
+  {{- if .Values.gateway.envoyProxy.enabled }}
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: {{ .Values.gateway.envoyProxy.name | default (printf "%s-proxy" $fullName) | quote }}
+  {{- end }}
+  listeners:
+    - name: {{ if .Values.gateway.tls.enabled }}https{{ else }}http{{ end }}
+      {{- with .Values.gateway.host }}
+      hostname: {{ . | quote }}
+      {{- end }}
+      port: {{ .Values.gateway.port }}
+      protocol: {{ if .Values.gateway.tls.enabled }}HTTPS{{ else }}HTTP{{ end }}
+      {{- if .Values.gateway.tls.enabled }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: {{ .Values.gateway.tls.secretName | quote }}
+      {{- end }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+{{- end }}

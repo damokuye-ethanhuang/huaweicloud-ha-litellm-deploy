@@ -1,0 +1,20 @@
+version: 1
+# Two mock upstreams for gateway verification. Both serve exactly 200 chars,
+# JSON and SSE; the texts differ so a response proves which model answered.
+models:
+  - name: mock-alpha
+    model: openai/mock-alpha
+    mode: chat
+    api_base: http://mock-llm.litellm.svc.cluster.local:8000/v1
+    api_key_env: MOCK_LLM_KEY
+    max_tokens: 512
+  - name: mock-beta
+    model: openai/mock-beta
+    mode: chat
+    api_base: http://mock-llm.litellm.svc.cluster.local:8000/v1
+    api_key_env: MOCK_LLM_KEY
+    max_tokens: 512
+fallbacks:
+  enabled: true
+  cooldown_seconds: 60
+  pairs: []

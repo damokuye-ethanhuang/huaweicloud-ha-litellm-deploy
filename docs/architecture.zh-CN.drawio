@@ -1,0 +1,139 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="hwc-ha-litellm-zh" name="HWC-HA-LiteLLM-Cloud-Architecture-zh-CN">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageWidth="1640" pageHeight="1020" math="0" shadow="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="vpc1" value="VPC 10.0.0.0/21 · 纯私网" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;container=1;collapsible=0;arcSize=7;shadow=1;fillColor=#eef3f8;strokeColor=#c2cdd7;" vertex="1" parent="1">
+          <mxGeometry x="240" y="150" width="860" height="700" as="geometry" />
+        </mxCell>
+        <mxCell id="access2" value="access 10.0.0.0/24 · ELB 前端子网" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;container=1;collapsible=0;arcSize=7;shadow=1;fillColor=#e6effa;strokeColor=#a8c4e2;fontSize=13;" vertex="1" parent="vpc1">
+          <mxGeometry x="20" y="50" width="400" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="vpce3" value="vpce 10.0.4.0/26" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;container=1;collapsible=0;arcSize=7;shadow=1;fillColor=#eef1f3;strokeColor=#cbd3da;fontSize=13;" vertex="1" parent="vpc1">
+          <mxGeometry x="440" y="50" width="400" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="app4" value="app 10.0.1.0/24 · CCE 工作节点 + Envoy 数据面" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;container=1;collapsible=0;arcSize=7;shadow=1;fillColor=#e8f4ec;strokeColor=#a7d2b8;fontSize=13;" vertex="1" parent="vpc1">
+          <mxGeometry x="20" y="210" width="820" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="data5" value="data 10.0.2.0/24" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;container=1;collapsible=0;arcSize=7;shadow=1;fillColor=#fbf0e4;strokeColor=#ebcdb1;fontSize=13;" vertex="1" parent="vpc1">
+          <mxGeometry x="20" y="470" width="400" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="ops6" value="ops 10.0.3.0/24" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;container=1;collapsible=0;arcSize=7;shadow=1;fillColor=#f1ecf9;strokeColor=#cbbce6;fontSize=13;" vertex="1" parent="vpc1">
+          <mxGeometry x="440" y="470" width="400" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="models7" value="模型层 · models.yaml / VPCEP" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=6;fontSize=14;fontStyle=1;container=1;collapsible=0;arcSize=7;shadow=1;fillColor=#faf7f1;strokeColor=#ddcfb4;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="160" width="470" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="elb8" value="&lt;b&gt;内网 ELB · 私网 IP&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;由 CCE Ingress 或 Envoy Gateway 插件创建&lt;br&gt;前端子网分配 · 无 EIP&lt;br&gt;Ingress: 443 + 监听器 ACL · Gateway: 80 + L4 弹性规格&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#1f5fa8;" vertex="1" parent="access2">
+          <mxGeometry x="16" y="40" width="368" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="vpec9" value="&lt;b&gt;VPCEP 终端节点&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;模型流量不出 VPC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#aab4bf;" vertex="1" parent="vpce3">
+          <mxGeometry x="16" y="40" width="368" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="node010" value="&lt;b&gt;节点 2d&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;x1.8u.16g&lt;br&gt;LiteLLM Pod ×1&lt;br&gt;3 副本跨 AZ&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#2e7d52;" vertex="1" parent="app4">
+          <mxGeometry x="16" y="44" width="250" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="node111" value="&lt;b&gt;节点 2e&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;x1.8u.16g&lt;br&gt;LiteLLM Pod ×1&lt;br&gt;3 副本跨 AZ&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#2e7d52;" vertex="1" parent="app4">
+          <mxGeometry x="281" y="44" width="250" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="node212" value="&lt;b&gt;节点 2f&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;x1.8u.16g&lt;br&gt;LiteLLM Pod ×1&lt;br&gt;3 副本跨 AZ&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#2e7d52;" vertex="1" parent="app4">
+          <mxGeometry x="546" y="44" width="250" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="rds13" value="&lt;b&gt;RDS PostgreSQL 主备&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;rds.pg.n1.xlarge.2.ha · 5432&lt;br&gt;存储加密（KMS）&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#a9580c;" vertex="1" parent="data5">
+          <mxGeometry x="16" y="44" width="368" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="dcs14" value="&lt;b&gt;DCS Redis 主备&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;redis.ha.xu1.large.r2.2 · 6379&lt;br&gt;路由状态与响应缓存&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#a9580c;" vertex="1" parent="data5">
+          <mxGeometry x="16" y="124" width="368" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="bastion15" value="&lt;b&gt;堡垒机&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;c7.large.2 · kubectl / helm&lt;br&gt;建议预装 IMS 镜像（免慢下载）&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#65429a;" vertex="1" parent="ops6">
+          <mxGeometry x="16" y="44" width="368" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="eip16" value="&lt;b&gt;EIP 300 Mbit/s&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;按流量计费 · seal 删除&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#93a0ad;dashed=1;" vertex="1" parent="ops6">
+          <mxGeometry x="16" y="124" width="368" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="glm17" value="&lt;b&gt;模型端点 A&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;OpenAI 兼容 · chat&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#8a6d3b;" vertex="1" parent="models7">
+          <mxGeometry x="16" y="40" width="438" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="ds18" value="&lt;b&gt;模型端点 B&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;OpenAI 兼容 · fallback&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#8a6d3b;" vertex="1" parent="models7">
+          <mxGeometry x="16" y="130" width="438" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="caller19" value="&lt;b&gt;VPC 内调用方&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;业务子网 / 对等连接 / VPN&lt;br&gt;client_cidrs: 调用 API&lt;br&gt;admin_cidrs: 访问 UI&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#b6c1cc;" vertex="1" parent="1">
+          <mxGeometry x="40" y="240" width="170" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="swr20" value="&lt;b&gt;SWR 镜像仓库&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;堡垒机推送 → 节点拉取&lt;br&gt;内网 100.125.x&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#9db2c7;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="380" width="470" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="lts21" value="&lt;b&gt;LTS 日志&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;ELB 访问日志&lt;br&gt;容器 stdout&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#9db2c7;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="485" width="470" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="aom22" value="&lt;b&gt;AOM 指标&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;Prometheus 实例&lt;br&gt;本机 Grafana 查询&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#9db2c7;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="590" width="470" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="smn23" value="&lt;b&gt;SMN 告警&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;AOM 规则 → 邮件&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#9db2c7;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="695" width="470" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="kms24" value="&lt;b&gt;KMS · CSMS · IAM&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;存储加密 / 动态密码 / 最小权限&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#c6cfd9;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="790" width="470" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="t25" value="&lt;b&gt;华为云 LiteLLM 高可用网关 · 最新架构&lt;/b&gt;" style="text;html=1;align=left;fontSize=22;" vertex="1" parent="1">
+          <mxGeometry x="40" y="24" width="900" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="s26" value="私有 CCE + RDS + DCS · 入口：CCE Ingress（默认）或 Envoy Gateway 插件（响应头策略）· 部署中状态（堡垒机 EIP 保留；seal 后删除）" style="text;html=1;align=left;fontSize=11;fontColor=#5c6875;" vertex="1" parent="1">
+          <mxGeometry x="40" y="56" width="1200" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="ph27" value="&lt;b&gt;阶段 1 · 参数&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;deploy-inputs.yaml 四项&lt;br&gt;preflight → plan&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#c6cfd9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="880" width="384" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="ph28" value="&lt;b&gt;阶段 2 · 基线&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;apply-infra → deploy-app&lt;br&gt;gateway → verify&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#c6cfd9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="444" y="880" width="384" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="ph29" value="&lt;b&gt;阶段 3 · 模型&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;models.yaml · check → apply&lt;br&gt;tests/mock-llm 验证&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#c6cfd9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="848" y="880" width="384" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="ph30" value="&lt;b&gt;收尾 · seal&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;删除堡垒机 EIP&lt;br&gt;无公网入口&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=12;arcSize=9;shadow=1;fillColor=#ffffff;strokeColor=#c6cfd9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1252" y="880" width="384" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="e31" value="443" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="caller19" target="elb8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e32" value="Ingress / Gateway" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="elb8" target="app4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e33" value="5432 · 6379" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="app4" target="data5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e35" value="模型调用" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="app4" target="vpce3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e36" value="私网" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="vpce3" target="models7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e37" value="双向 fallback" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;dashed=1;startArrow=block;startFill=1;" edge="1" parent="1" source="glm17" target="ds18">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e38" value="拉取镜像" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="app4" target="swr20">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e39" value="日志" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="app4" target="lts21">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e40" value="指标" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="app4" target="aom22">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e41" value="告警" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="aom22" target="smn23">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e42" value="SSH" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="bastion15" target="eip16">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34" value="kubectl / helm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#8d99a6;strokeWidth=1.5;fontSize=10;fontColor=#5c6875;labelBackgroundColor=#f5f7f9;" edge="1" parent="1" source="ops6" target="app4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="modebar" value="&lt;b&gt;入口模式&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot; color=&quot;#5c6875&quot;&gt;&lt;b&gt;Ingress&lt;/b&gt;（默认）：CCE Ingress → NodePort；443 + ELB ACL。&lt;br&gt;&lt;b&gt;Gateway&lt;/b&gt;：Envoy Gateway 插件 → Envoy → HTTPRoute → Service；Lua 过滤 x-litellm-* → x-hwc-call-id；L4 弹性、仅 HTTP、无 ELB ACL。&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;arcSize=7;shadow=1;fillColor=#f7fbff;strokeColor=#7aa7d9;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="80" width="470" height="70" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

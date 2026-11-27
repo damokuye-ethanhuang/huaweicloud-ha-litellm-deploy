@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-llm
+  namespace: litellm
+  labels:
+    app: mock-llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-llm
+  template:
+    metadata:
+      labels:
+        app: mock-llm
+    spec:
+      # Same SWR image as LiteLLM: the node has no public egress, and the image
+      # is already mirrored, so the mock needs no extra build or pull secret.
+      imagePullSecrets:
+        - name: swr-cred
+      containers:
+        - name: mock-llm
+          image: __IMAGE__
+          command: ["python3", "-u", "/mock/mock_llm.py"]
+          args: ["8000"]
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: script
+              mountPath: /mock
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: mock-llm
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-llm
+  namespace: litellm
+  labels:
+    app: mock-llm
+spec:
+  selector:
+    app: mock-llm
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

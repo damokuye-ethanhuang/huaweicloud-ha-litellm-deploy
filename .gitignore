@@ -1,0 +1,77 @@
+# --- Terraform ---
+**/.terraform/*
+terraform/modules/**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+*.tfplan
+*.tfplan.json
+plan.out
+tfplan*
+
+# --- Secrets / local config (never commit) ---
+# Runtime state is written to $LITELLM_DEPLOY_HOME (~/.litellm-deploy) by
+# default; these rules are the second line of defence for anyone who overrides
+# it back into the checkout.
+*.tfvars
+!*.tfvars.example
+*.auto.tfvars
+!*.auto.tfvars.example
+*.pem
+*.key
+*.crt
+!charts/**/certs/.gitkeep
+.env
+.env.*
+*.kubeconfig
+kubeconfig*.yaml
+secrets.yaml
+secret-values.yaml
+secrets/*.env
+!charts/**/secrets.example.yaml
+
+# --- Helm ---
+charts/*/charts/*.tgz
+charts/*/*.tgz
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Editors / OS ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+
+# --- Build / logs ---
+dist/
+build/
+*.log
+tmp/
+.venv-sdk/
+out/
+# local backups written by scripts/handoff.py scrub
+.local/
+
+# Archify transient receipts
+docs/*.finalize*.json
+docs/*.browser-check.json
+docs/*.delivery.json
+
+# --- ad-hoc probes (never commit investigation scratch) ---
+/tmp_*.py
+
+# Local scratch space (source dumps, POCs); never committed.
+.scratch/
