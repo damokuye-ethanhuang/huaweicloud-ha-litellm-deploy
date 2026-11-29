@@ -33,20 +33,25 @@ code is the authority on *how*.
 ## The deployment loop
 
 ```
-preflight → plan → [operator review] → apply-infra → deploy-app → verify
+setup → preflight → plan → [operator review] → apply-infra → deploy-app → verify
 ```
 
 | Stage | Command | You may run it | Notes |
 |---|---|---|---|
+| setup | `./scripts/deploy.sh setup` | first run, with consent | installs missing tools, then runs `host-check` |
+| host-check | `./scripts/deploy.sh host-check` | always | read-only local OS/WSL, toolchain, disk, ssh and credential gate |
 | preflight | `./scripts/deploy.sh preflight` | always | offline-checks + renders artifacts |
 | plan | `./scripts/deploy.sh plan` | always | saves `tfplan`, costs nothing |
 | apply-infra | `./scripts/deploy.sh apply-infra` | **only after** the operator has reviewed the plan | 20–40 min, dominated by CCE |
+| bastion-check | `./scripts/deploy.sh bastion-check` | after apply-infra succeeds | checks kubectl/helm/packages on the bastion; `--prepare` installs missing tools |
 | deploy-app | `./scripts/deploy.sh deploy-app` | after apply-infra succeeds | runs migrations as a hook |
 | verify | `./scripts/deploy.sh verify` | after deploy-app | readiness + model list |
 | all | `./scripts/deploy.sh all` | **never unattended** | runs everything including apply |
 
 To deploy a single stage again after fixing something, call that stage only.
-Every stage is idempotent.
+Every stage is idempotent. On native Windows, run stages through
+`powershell -File scripts\windows-deploy.ps1 <stage>` (WSL2) or inside WSL;
+the Bash entry points do not run under PowerShell/cmd directly.
 
 ## Terraform tooling via MCP
 

@@ -3,6 +3,8 @@
 #
 #   ./scripts/remote-deploy.sh bundle          # render $OUT_DIR/bastion/ locally
 #   ./scripts/remote-deploy.sh push            # upload to the bastion
+#   ./scripts/remote-deploy.sh bastion-check    # check kubectl/helm/packages on the bastion
+#   ./scripts/remote-deploy.sh bastion-check --prepare  # download/install missing tools first
 #   ./scripts/remote-deploy.sh deploy-app      # helm install, executed ON the bastion
 #   ./scripts/remote-deploy.sh verify          # smoke test, executed ON the bastion
 #   ./scripts/remote-deploy.sh all             # bundle + push + deploy-app + verify
@@ -15,8 +17,9 @@
 # everything in-cluster is executed there.
 #
 # The bundle is self-contained: rendered Helm values, the chart, the Secret
-# contents, the kubeconfig and the smoke test. The bastion therefore needs only
-# kubectl and helm - no Terraform, no cloud credentials, no repo clone.
+# contents, the kubeconfig and the smoke test. The bastion therefore needs
+# kubectl, helm and basic shell tools (curl/tar/jq) - no Terraform, no cloud
+# credentials, no repo clone.
 #
 # Environment:
 #   BASTION_HOST / BASTION_USER / BASTION_KEY / BASTION_PASSWORD   (ssh access)
@@ -156,7 +159,8 @@ cmd_bundle() {
   printf 'NAMESPACE=%s\nRELEASE=%s\nHELM_TIMEOUT=%s\nGATEWAY=%s\nELB_MODE=%s\nCERT_ID=%s\nIMAGE_REPOSITORY=%s\n' \
     "$NAMESPACE" "$RELEASE" "$HELM_TIMEOUT" "$gateway" "$mode" "$cert" "${image%:*}" >"$BUNDLE_DIR/meta.env"
 
-  # Everything the bastion executes lives here; it needs only kubectl + helm.
+  # Everything the bastion executes lives here; it needs kubectl, helm and
+  # basic shell tools (curl/tar/jq).
   cat >"$BUNDLE_DIR/install.sh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -293,6 +297,37 @@ ensure_remote_bundle() {
   cmd_push
 }
 
+cmd_bastion_check() {
+  local prepare="${1:-}"
+  case "$prepare" in
+    "" | --prepare) ;;
+    *) die "usage: remote-deploy.sh bastion-check [--prepare]" ;;
+  esac
+  setup_ssh
+
+  # The bastion is created by apply-infra and cloud-init may still be installing
+  # packages. Give it five minutes before declaring the handoff broken.
+  local attempt
+  for attempt in $(seq 1 30); do
+    if "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" "true" >/dev/null 2>&1; then
+      break
+    fi
+    if [ "$attempt" -eq 30 ]; then
+      die "cannot SSH to the bastion at ${REMOTE_HOST}; check bastion_ssh_cidrs, the key, and that apply-infra finished"
+    fi
+    warn "bastion not reachable yet (attempt $attempt/30); retrying in 10s"
+    sleep 10
+  done
+
+  log "checking the bastion environment on ${REMOTE_HOST}${prepare:+ (prepare)}"
+  "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" \
+    "BASTION_PREPARE='$([ "$prepare" = "--prepare" ] && echo 1 || echo 0)' \
+     KUBECTL_VERSION='${KUBECTL_VERSION:-v1.37.1}' \
+     HELM_VERSION='${HELM_VERSION:-3.16.3}' \
+     BASTION_INSTALL_DOCKER='${BASTION_INSTALL_DOCKER:-0}' \
+     bash -s" <"$REPO/scripts/bastion-check-remote.sh"
+}
+
 cmd_exec() {
   [ "$#" -gt 0 ] || die "usage: remote-deploy.sh exec <command...>"
   setup_ssh
@@ -313,6 +348,10 @@ cmd_put() {
 }
 
 case "${1:-all}" in
+  bastion-check)
+    shift || true
+    cmd_bastion_check "${1:-}"
+    ;;
   bundle) cmd_bundle ;;
   push) cmd_push ;;
   deploy-app | verify)
@@ -335,6 +374,6 @@ case "${1:-all}" in
     cmd_run verify
     ;;
   *)
-    die "usage: remote-deploy.sh [bundle|push|deploy-app|verify|all|exec <cmd>|put <local>:<remote>]"
+    die "usage: remote-deploy.sh [bastion-check [--prepare]|bundle|push|deploy-app|verify|all|exec <cmd>|put <local>:<remote>]"
     ;;
 esac

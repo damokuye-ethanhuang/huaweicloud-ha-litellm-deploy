@@ -62,7 +62,7 @@ fi
 have() { command -v "$1" >/dev/null 2>&1; }
 
 missing=()
-for tool in terraform helm kubectl jq curl unzip python3 git ssh; do
+for tool in terraform helm kubectl jq curl unzip python3 git ssh ssh-keygen; do
   have "$tool" || missing+=("$tool")
 done
 
@@ -124,13 +124,18 @@ need kubectl && install_kubectl
 # --- packages ----------------------------------------------------------------
 
 pkgs=()
-for p in jq curl unzip python3 git openssh-client; do
+for p in jq curl unzip python3 git; do
   need "$p" && pkgs+=("$p")
 done
-# ssh is `openssh-client` on Debian and `openssh` on Fedora/macOS; only used for
-# the bastion hop, so a missing one is a warning rather than a hard failure.
-if printf '%s\n' "${pkgs[@]:-}" | grep -qx openssh-client && [ "$OS" = "darwin" ]; then
-  pkgs=("${pkgs[@]/openssh-client/}")
+# ssh is `openssh-client` on Debian/Ubuntu and preinstalled on macOS. Only add
+# the Debian package when the command is actually missing; macOS gets a warning
+# instead of a package name its Homebrew formula set does not use.
+if need ssh || need ssh-keygen; then
+  if [ "$OS" = "linux" ]; then
+    pkgs+=("openssh-client")
+  else
+    warn "ssh/ssh-keygen are missing; install them with your platform's OpenSSH package"
+  fi
 fi
 
 if [ "${#pkgs[@]}" -gt 0 ]; then
@@ -158,10 +163,8 @@ fi
 
 case ":$PATH:" in
   *":$LOCAL_BIN:"*) ;;
-  *)
-    warn "$LOCAL_BIN is not on PATH; add it to your shell profile:"
-    printf "  export PATH=\"%s:\$PATH\"\n" "$LOCAL_BIN" >&2
-    ;;
+  *) PATH="$LOCAL_BIN:$PATH" ;;
 esac
+export PATH
 
 exec "$(dirname "${BASH_SOURCE[0]}")/bootstrap.sh"

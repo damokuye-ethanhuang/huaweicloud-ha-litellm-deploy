@@ -321,3 +321,20 @@ Service `type=LoadBalancer` 绑 ELB。第二轮改成：
 回归基线（第一轮实测，可作为第二轮对照）：3/3 Pod 跨 3 AZ、`/health/readiness`
 200、`/v1/models` 返回配置模型、无 token 401、删 1 副本 60 秒内无 5xx、关 NAT 后
 全部仍成立。
+
+## 附：环境构建检查索引
+
+这些不是新的坑，而是把前面已经踩过的环境问题变成两个可执行门禁：
+
+| 检查 | 位置 | 覆盖的既有经验 |
+|---|---|---|
+| `./scripts/deploy.sh setup` | 本机首次运行 | 预装缺失工具，然后执行 `host-check`；`DRY_RUN=1` 可预览 |
+| `scripts/windows-setup.ps1 -Install` | Windows 11/10 首次运行 | 检查/安装 WSL2 和 Ubuntu，之后在 WSL 内执行 `setup` |
+| `./scripts/deploy.sh host-check` | 本机，任何云调用之前 | 工具链、WSL/`/mnt/c` 路径、runtime home、磁盘、ssh、凭据；见第 6/8/9/10 节 |
+| `./scripts/deploy.sh bastion-check` | 堡垒机，`apply-infra` 之后、`deploy-app` 之前 | kubectl/helm/jq/curl/tar、磁盘、docker 提示；见第 6 节“工具在云端安装”和第 8 节出向规则 |
+| `./scripts/deploy.sh bastion-check --prepare` | 同上，显式预下载/安装 | 先补齐依赖，避免 helm 阶段才发现堡垒机缺工具；私有 IMS 镜像仍是可重复交付的优先路径 |
+
+边界：本仓库的入口脚本是 Bash。原生 Windows 不能直接执行；Windows 用
+`scripts/windows-deploy.ps1`（WSL2）或直接在 WSL 内运行，Git Bash 未验证。WSL
+的 checkout 应放在 WSL 文件系统内。堡垒机是另一台 Linux 主机，skill 只通过 ssh
+驱动它，不把仓库或本机二进制复制过去。

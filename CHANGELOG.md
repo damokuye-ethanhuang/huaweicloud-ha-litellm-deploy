@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `./scripts/deploy.sh setup`: one-command onboarding that installs missing tools (announced, `DRY_RUN=1` supported) and then runs `host-check`; `lib.sh` puts `~/.local/bin` on PATH so no re-login is needed.
+- `scripts/windows-setup.ps1`: one-time Windows 11/10 WSL2 bootstrap (`-Install` runs the elevated install/repair).
+- `scripts/windows-deploy.ps1` (+ `.cmd` shim) + `docs/windows.md`: native-Windows launcher for WSL2 (checks `wsl.exe`, distro, `/mnt/c` and the repo path, forwards the stage to Bash) plus Hermes/DeepSeek integration guidance.
+- `./scripts/deploy.sh host-check`: read-only local environment gate (Linux/macOS/WSL2, `/mnt/c` checkout, toolchain, disk, ssh, runtime home and masked credentials) with links to the field-tested environment notes.
+- `./scripts/deploy.sh bastion-check [--prepare]`: checks the bastion for kubectl/helm/curl/tar/jq and optional docker; `--prepare` pre-downloads/installs missing tools before `deploy-app`. The skill and deployment docs now state the Windows/WSL2 and bastion scope explicitly.
 - `scripts/gateway-apply.sh` + `./scripts/deploy.sh gateway`: the Gateway API
   equivalent of the `ingress` stage. Waits for `Programmed`, reads the ELB private IP
   from the Gateway status (the add-on creates the ELB, not Terraform), proves

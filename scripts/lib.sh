@@ -53,6 +53,17 @@ export SECRETS_DIR="${SECRETS_DIR:-$LITELLM_DEPLOY_HOME/secrets}"
 export OUT_DIR="${OUT_DIR:-$LITELLM_DEPLOY_HOME/out}"
 export STATE_DIR="${STATE_DIR:-$LITELLM_DEPLOY_HOME/state}"
 
+# install-tools.sh puts terraform/helm/kubectl in ~/.local/bin without sudo.
+# Put that directory on PATH for every script in this repo, so an agent that
+# runs ./scripts/deploy.sh right after setup does not need a new login shell or
+# a hand-edited .bashrc.
+local_bin="${LOCAL_BIN:-$HOME/.local/bin}"
+case ":$PATH:" in
+  *":$local_bin:"*) ;;
+  *) PATH="$local_bin:$PATH" ;;
+esac
+export PATH
+
 ensure_runtime_dirs() {
   mkdir -p "$LITELLM_DEPLOY_HOME" "$SECRETS_DIR" "$STATE_DIR" "$OUT_DIR"
   # 700 throughout: `out/` holds a rendered app.env with the master and salt keys.

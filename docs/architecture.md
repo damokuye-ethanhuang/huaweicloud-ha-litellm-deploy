@@ -161,7 +161,7 @@ that needs to be *inside* the VPC — helm, kubectl, smoke tests, database
 inspection — runs on the bastion. The operator PC is an ordinary machine; it has
 no route to the cluster or the gateway's private IP, by design.
 
-The bastion needs kubectl and helm. A public Ubuntu image still downloads
+The bastion needs kubectl, helm and basic shell tools (curl/tar/jq). A public Ubuntu image still downloads
 kubectl from `dl.k8s.io`, which is slow from mainland China. The bootstrap
 therefore prefers a private IMS image (`bastion_image_name`) with both binaries
 preinstalled, and downloads helm from the Huawei Cloud mirror when the image

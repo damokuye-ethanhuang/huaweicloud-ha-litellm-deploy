@@ -2,6 +2,8 @@
 # Stage-driven deployment entry point.
 #
 #   ./scripts/deploy.sh                 # preflight -> plan (stops before apply)
+#   ./scripts/deploy.sh setup          # install missing tools, then host-check
+#   ./scripts/deploy.sh host-check     # local OS/WSL, toolchain, disk, credentials
 #   ./scripts/deploy.sh preflight
 #   ./scripts/deploy.sh plan
 #   ./scripts/deploy.sh apply-infra
@@ -35,20 +37,30 @@ source "$(dirname "$0")/lib.sh"
 
 REPO="$(repo_root)"
 load_credentials
-ensure_runtime_dirs
 TF_DIR="$REPO/terraform/examples/cce-ha"
 REMOTE=0
 STAGE=""
+BASTION_PREPARE=0
 MODELS_ACTION="${MODELS_ACTION:---check}"
 for arg in "$@"; do
   case "$arg" in
     --remote) REMOTE=1 ;;
+    --prepare) BASTION_PREPARE=1 ;;
     --check | --apply | --rollback) MODELS_ACTION="$arg" ;;
     -*) die "unknown flag: $arg" ;;
     *) STAGE="$arg" ;;
   esac
 done
 STAGE="${STAGE:-plan}"
+if [ "$BASTION_PREPARE" = "1" ] && [ "$STAGE" != "bastion-check" ]; then
+  die "--prepare only applies to bastion-check (got '$STAGE')"
+fi
+# setup/host-check must work before the runtime home exists (for example on a
+# fresh machine where $HOME is not writable yet); setup creates it after the
+# host check passes. Every cloud stage needs it.
+if [ "$STAGE" != "host-check" ] && [ "$STAGE" != "setup" ]; then
+  ensure_runtime_dirs
+fi
 KUBECONFIG_FILE="${KUBECONFIG_FILE:-$HOME/.kube/litellm-gateway.yaml}"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
@@ -88,6 +100,21 @@ resolve_az() {
   fi
   log "resolving availability zones (az_policy from deploy-inputs.yaml)"
   "$py" "$REPO/scripts/resolve-az.py" || warn "could not resolve AZs; keeping the current az_list"
+}
+
+run_setup() {
+  # One-command onboarding for a new SA/developer machine. install-tools.sh
+  # prints what it will install (and honors DRY_RUN=1); host-check.sh is
+  # read-only and stops on anything that would fail later.
+  log "phase 0: installing missing local tools"
+  "$REPO/scripts/install-tools.sh"
+  if [ "${DRY_RUN:-0}" = "1" ]; then
+    ok "dry run: no tools installed, host-check skipped"
+    return 0
+  fi
+  log "phase 0: checking the operator host"
+  "$REPO/scripts/host-check.sh"
+  ensure_runtime_dirs
 }
 
 run_preflight() {
@@ -396,14 +423,30 @@ if [ "$REMOTE" = "1" ]; then
   # In-cluster stages cannot run here: hand the whole bundle to the bastion.
   case "$STAGE" in
     models) run_models ;;
+    bastion-check)
+      if [ "$BASTION_PREPARE" = "1" ]; then
+        exec "$REPO/scripts/remote-deploy.sh" bastion-check --prepare
+      else
+        exec "$REPO/scripts/remote-deploy.sh" bastion-check
+      fi
+      ;;
   seal) run_seal false ;;
   unseal) run_seal true ;;
     deploy-app | verify | all) exec "$REPO/scripts/remote-deploy.sh" "$STAGE" ;;
-    *) die "--remote only applies to deploy-app, verify and all (got '$STAGE')" ;;
+    *) die "--remote only applies to bastion-check, deploy-app, verify and all (got '$STAGE')" ;;
   esac
 fi
 
 case "$STAGE" in
+  setup) run_setup ;;
+  host-check) exec "$REPO/scripts/host-check.sh" ;;
+  bastion-check)
+    if [ "$BASTION_PREPARE" = "1" ]; then
+      exec "$REPO/scripts/remote-deploy.sh" bastion-check --prepare
+    else
+      exec "$REPO/scripts/remote-deploy.sh" bastion-check
+    fi
+    ;;
   preflight) run_preflight ;;
   plan) run_plan ;;
   apply-infra) run_apply ;;
@@ -422,6 +465,6 @@ case "$STAGE" in
     run_verify
     ;;
   *)
-    die "unknown stage '$STAGE' (preflight|plan|apply-infra|apply-stream|deploy-app|verify|ingress|gateway|verify-ui|bastion-key|models|seal|unseal|all)"
+    die "unknown stage '$STAGE' (setup|host-check|preflight|plan|apply-infra|apply-stream|deploy-app|verify|bastion-check|ingress|gateway|verify-ui|bastion-key|models|seal|unseal|all)"
     ;;
 esac

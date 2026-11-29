@@ -1,6 +1,6 @@
 # Repository map — every file, and who uses it
 
-164 tracked files. Each row below answers "what is this for" and "what reads it".
+170 tracked files. Each row below answers "what is this for" and "what reads it".
 Two things were deleted during the audit (`docs/architecture.html` and its
 generator); everything else has a caller. Generated files are listed separately
 because they must never be committed.
@@ -68,7 +68,12 @@ Ten modules, all used by at least one example; nothing here is decorative.
 
 | Script | What it does | Called by |
 |---|---|---|
-| `deploy.sh` | The stage switch: preflight, plan, apply-infra, apply-stream, deploy-app, verify, ingress, verify-ui, models, seal, unseal | humans, CI, the skill |
+| `deploy.sh` | The stage switch: setup, host-check, preflight, plan, apply-infra, apply-stream, deploy-app, verify, bastion-check, ingress, verify-ui, models, seal, unseal | humans, CI, the skill |
+| `host-check.sh` | Read-only operator-host check (OS/WSL, tools, disk, ssh, credentials) | `deploy.sh host-check` |
+| `bastion-check-remote.sh` | Bastion-side tool/package check and optional install | `remote-deploy.sh bastion-check --prepare` |
+| `windows-deploy.ps1` | Windows/WSL2 launcher for the Bash stages; rejects `/mnt/c` | Windows agents, `docs/windows.md` |
+| `windows-setup.ps1` | One-time WSL2 install/check for Windows | Windows onboarding, `docs/windows.md` |
+| `windows-deploy.cmd` | cmd.exe shim for agents that cannot invoke PowerShell | Windows agents |
 | `lib.sh` | Shared shell helpers: repo root, runtime home, credentials, terraform outputs | every other shell script |
 | `preflight.py` | Validates inputs, renders `terraform.tfvars` and the Helm values | `deploy.sh`, `models` stage |
 | `fill-inputs.sh` | Asks the four questions, writes only those lines | humans (phase 1) |
@@ -109,6 +114,7 @@ Ten modules, all used by at least one example; nothing here is decorative.
 | `architecture.md` | Components, failure domains, request path |
 | `architecture.png` / `.zh-CN.png` / `.drawio` / `.zh-CN.drawio` | The picture (deploy-time state), editable in diagrams.net; both language sources |
 | `deployment.md` | Step-by-step deploy, what each stage proves |
+| `windows.md` | Windows/WSL2 wrapper, agent setup and environment checks |
 | `phase1-inputs.md` | The four values you must decide, and why |
 | `prompts.md` | Paste-ready prompt per phase |
 | `inputs-guide.md` | Field-by-field reference for `deploy-inputs.yaml` |
@@ -142,7 +148,7 @@ Ten modules, all used by at least one example; nothing here is decorative.
 ## How this was verified
 
 ```bash
-git ls-files | wc -l                       # 164 tracked files
+git ls-files | wc -l                       # 170 tracked files
 for m in terraform/modules/*/; do ...      # 10/10 modules referenced by an example
 helm template t charts/litellm ...         # ConfigMap, Deployment, Ingress, Job, PDB, Service, SA
 grep -rl '<script name>' .                 # every script has a caller outside docs/index.md

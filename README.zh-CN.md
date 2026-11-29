@@ -91,10 +91,29 @@ Gateway 模式是 Envoy Gateway 插件。Gateway 还会做响应头白名单：�
 
 ### 第 0 步：工具链（一分钟）
 
+新机器一条命令完成预装和本机检查：
+
 ```bash
-./scripts/install-tools.sh --check   # 缺什么
-./scripts/install-tools.sh           # 装上；Windows 请在 WSL2 里跑
+./scripts/deploy.sh setup            # 安装缺失工具，然后 host-check
 ```
+
+`setup` 会先打印要安装的内容；`DRY_RUN=1 ./scripts/deploy.sh setup` 只预览。
+也可以继续单独使用 `install-tools.sh`。
+
+Windows 第一次先安装/检查 WSL2，再使用 wrapper：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-setup.ps1 -Install
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-deploy.ps1 setup
+```
+
+wrapper 会检查 WSL2、发行版和仓库路径，再在 WSL 内执行同一 stage。只能调用
+`cmd.exe` 的 agent 可用 `scripts\windows-deploy.cmd host-check`。完整安装、
+Hermes/DeepSeek 接入和环境检查顺序见 [`docs/windows.md`](docs/windows.md)。
+
+`host-check` 是任何云操作之前的门禁；它额外检查 `/mnt/c` 下的 checkout、不可写的
+runtime home、缺失的 ssh 工具。这些检查依据的现场经验在
+[`docs/deployment-optimizations.md`](docs/deployment-optimizations.md) 第 6、8、9、10 节。
 
 ### 生产版（CCE 高可用）——受支持的路径
 
@@ -108,6 +127,7 @@ $EDITOR deploy-inputs.yaml      # 另一个需要改的文件
 ./scripts/deploy.sh apply-infra # 20–40 分钟，主要是 CCE
 #   或：./scripts/deploy.sh apply-stream（同一份 plan，逐资源实时进度）
 ./scripts/deploy.sh bastion-key           # 生成堡垒机私钥（0600）
+./scripts/deploy.sh bastion-check --prepare   # 检查并预下载堡垒机上的 kubectl/helm/包
 ./scripts/deploy.sh --remote deploy-app   # 在堡垒机上跑 helm
 ./scripts/deploy.sh gateway               # elb_mode=gateway：等 Programmed + 私网 ELB IP
 # 或：./scripts/deploy.sh ingress          # elb_mode=ingress（默认）：收敛 CCE Ingress
@@ -123,9 +143,11 @@ $EDITOR deploy-inputs.yaml      # 另一个需要改的文件
 
 `--remote` 的原因：VPC 外的机器既连不上集群（CCE 无公网端点），也访问不到
 网关（ELB 是私网）。堡垒机是唯一有公网 IP 的主机，所以集群内动作都在那里执行，
-它只需要 `kubectl` 和 `helm`，不需要 Terraform 和 AK/SK。可重复交付时把两个工具
-预装进私有 IMS 镜像并设置 `bastion_image_name`，bootstrap 会跳过下载；helm 没有
-预装时优先走华为云镜像，kubectl 仍走 `dl.k8s.io` 是慢路径。
+它需要 `kubectl`、`helm`（以及 curl/tar/jq），不需要 Terraform 和 AK/SK。
+可重复交付时把工具预装进私有 IMS 镜像并设置 `bastion_image_name`，bootstrap 会
+跳过下载；helm 没有预装时优先走华为云镜像，kubectl 仍走 `dl.k8s.io` 是慢路径。
+`bastion-check --prepare` 是显式的预下载步骤：只安装缺失的工具，避免在
+`deploy-app` 阶段才发现堡垒机环境不全；不要把本机二进制拷到堡垒机。
 
 入口阶段：`gateway` 对应 `elb_mode = gateway`（CCE Envoy Gateway 插件），等
 `Programmed=True`，从 Gateway 状态读 ELB 私网 IP，再证明 readiness；`ingress`
@@ -220,7 +242,7 @@ preflight → plan → 人工确认 → apply-infra → deploy-app → verify �
 | Linux / macOS | ✅ 支持 | 脚本是 bash + POSIX 工具，这是原始开发环境 |
 | Windows + WSL2 | ✅ 推荐 | 在 WSL 里 clone，并装 terraform / helm / kubectl / python3 / jq |
 | Windows + Git Bash | ⚠️ 未验证 | 路径转换和 `chmod` 与 Linux 不一致，可能在中途才失败 |
-| Windows PowerShell | ❌ 不支持 | 入口脚本是 bash |
+| Windows 原生 PowerShell / cmd | ✅ 通过 wrapper 支持 | `scripts\windows-deploy.ps1` 检查 WSL2 后在 Ubuntu 中执行；仍不是原生 Bash 移植 |
 
 部署本身跑在云上的 Linux（CCE 节点、堡垒机），和客户端装什么系统无关；限制只在你敲命令的这一侧。
 
@@ -343,6 +365,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 | [docs/architecture.png](docs/architecture.png) | 可视化架构（部署中状态），另有 [英文 drawio](docs/architecture.drawio) 和 [中文 drawio](docs/architecture.zh-CN.drawio) |
 | [docs/verification-report-2026-11-27.md](docs/verification-report-2026-11-27.md) | Gateway 模式真实证据：响应头、mock 模型、耗时、缺陷 |
 | [docs/deployment.md](docs/deployment.md) | 前置条件、IAM、凭据、逐步部署 |
+| [docs/windows.md](docs/windows.md) | Windows/WSL2、PowerShell wrapper、Hermes/DeepSeek 接入、检查顺序 |
 | [docs/operations.md](docs/operations.md) | 扩缩容、升级、回滚、备份恢复、密钥轮换 |
 | [docs/security.md](docs/security.md) | 密钥、网络、TLS、镜像验签、IAM、谁可以调用 |
 | [docs/sa-checklist.md](docs/sa-checklist.md) | 可勾选的规划清单：网络、外网边界、数据、加密、上线 |

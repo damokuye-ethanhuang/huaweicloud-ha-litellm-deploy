@@ -111,7 +111,14 @@ control plane instead of a side effect of model config.
 ```bash
 ./scripts/install-tools.sh --check   # what is missing
 ./scripts/install-tools.sh           # install it; on Windows, inside WSL2
+./scripts/deploy.sh host-check       # read-only: OS/WSL, tools, disk, ssh, credentials
 ```
+
+`host-check` is the gate before any cloud call. It adds the checks the installer
+does not know about: a checkout under `/mnt/c`, a non-writable runtime home, and
+missing ssh helpers. The field notes behind these checks are in
+[`docs/deployment-optimizations.md`](docs/deployment-optimizations.md) sections
+6, 8, 9 and 10.
 
 ### Production tier (CCE, HA) — the supported path
 
@@ -143,7 +150,7 @@ without asking for a secret in a chat.
 `--remote` exists because a machine outside the VPC cannot reach the cluster or
 the gateway: the CCE API has no public endpoint and the ELB is private. The
 bastion is the only host with a public IP, so in-cluster stages run there. It
-needs only `kubectl` and `helm` — no Terraform, no AK/SK. For a repeatable
+needs `kubectl`, `helm` and basic shell tools (`curl`/`tar`/`jq`) — no Terraform, no AK/SK. For a repeatable
 handoff, bake both tools into a private IMS image and set `bastion_image_name`;
 the bootstrap skips downloads when they are present. Helm otherwise comes from
 the Huawei Cloud mirror (fast in-region); kubectl from `dl.k8s.io` is the slow
@@ -261,18 +268,37 @@ Rules:
 | Linux / macOS | supported | bash + POSIX tools; this is what the scripts are developed on |
 | Windows + WSL2 | recommended | clone inside WSL, install terraform / helm / kubectl / python3 / jq |
 | Windows + Git Bash | untested | path translation and `chmod` differ from Linux; failures tend to appear mid-apply |
-| Windows PowerShell | unsupported | the entry points are bash |
+| Windows native PowerShell / cmd | supported via wrapper | `scripts\windows-deploy.ps1` checks WSL2 and runs the stage inside Ubuntu; native Bash is still not supported |
 
 The deployment itself runs on Linux in the cloud (CCE nodes, the bastion); the
 constraint is only on the machine you type commands on.
 
-The toolchain is installed by the repo, not by hand:
+The repo installs its own toolchain. For a new machine, one command is enough:
+
+```bash
+./scripts/deploy.sh setup             # install missing tools, then run host-check
+```
+
+`setup` prints what it will install; `DRY_RUN=1 ./scripts/deploy.sh setup` only
+previews. The underlying installer remains available:
 
 ```bash
 ./scripts/install-tools.sh --check    # report what is missing
 ./scripts/install-tools.sh            # terraform 1.17 / helm 3.16 / kubectl 1.37 / jq / curl / unzip / python3
-DRY_RUN=1 ./scripts/install-tools.sh  # print the commands, change nothing
 ```
+
+On Windows, install/check WSL2 once, then use the WSL2 wrapper instead of
+running the Bash scripts from PowerShell directly:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-setup.ps1 -Install
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-deploy.ps1 setup
+```
+
+It checks WSL2, the distro and the repository path, then runs the same stage
+inside WSL. A `cmd.exe` shim is available for agents that cannot call
+PowerShell: `scripts\windows-deploy.cmd host-check`. Full setup and
+Hermes/DeepSeek notes: [`docs/windows.md`](docs/windows.md).
 
 Better still, run the agent itself on a Linux VM in the cloud (Hermes on a small
 ECS is the cheapest option): `apply-infra` runs for 20-40 minutes straight, and
@@ -428,6 +454,7 @@ The first `terraform plan` in your account is still the real acceptance test.
 | [docs/architecture.png](docs/architecture.png) | Rendered topology (deploy-time state), also as [drawio](docs/architecture.drawio) and [Chinese drawio](docs/architecture.zh-CN.drawio) |
 | [docs/verification-report-2026-11-27.md](docs/verification-report-2026-11-27.md) | Live gateway-mode evidence: headers, mock models, timings, defects |
 | [docs/deployment.md](docs/deployment.md) | Prerequisites, IAM, credentials, step-by-step deploy |
+| [docs/windows.md](docs/windows.md) | Windows/WSL2 setup, PowerShell wrapper, Hermes/DeepSeek integration, checks |
 | [docs/operations.md](docs/operations.md) | Scaling, upgrades, rollback, backup/restore, key rotation |
 | [docs/security.md](docs/security.md) | Secrets, network, TLS, image verification, IAM, who calls the gateway |
 | [docs/permissions.md](docs/permissions.md) | Required IAM roles per stage, minimal custom policy, CCE agency caveat |

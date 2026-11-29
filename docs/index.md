@@ -64,11 +64,16 @@ script, a Terraform module or a document is missing from it.
 
 | File | Role |
 |---|---|
-| `scripts/deploy.sh` | Entry point. Stages: `preflight`, `plan`, `apply-infra`, `deploy-app`, `verify`, `bastion-key`, `ingress`, `gateway`, `verify-ui`, `all`; `--remote` runs the in-cluster stages over the bastion. |
+| `scripts/deploy.sh` | Entry point. Stages: `setup`, `host-check`, `preflight`, `plan`, `apply-infra`, `deploy-app`, `verify`, `bastion-check`, `bastion-key`, `ingress`, `gateway`, `verify-ui`, `all`; `--remote` runs the in-cluster stages over the bastion. |
+| `scripts/host-check.sh` | Read-only operator-host check: Linux/macOS/WSL2, repo path, toolchain, disk, ssh, runtime home and masked credentials; links the field notes in `docs/deployment-optimizations.md`. |
+| `scripts/bastion-check-remote.sh` | Runs **on the bastion** when `bastion-check` is invoked: checks `bash`, `curl`, `tar`, `jq`, `kubectl`, `helm` and docker; `--prepare` installs missing packages and downloads kubectl/helm before `deploy-app`. |
+| `scripts/windows-deploy.ps1` | Native-Windows launcher: verifies WSL2 and the distro, rejects `/mnt/c`, then runs the same `deploy.sh` stage inside WSL. Defaults to `host-check`; see `docs/windows.md`. |
+| `scripts/windows-setup.ps1` | One-time Windows 11/10 WSL2 bootstrap: checks the build, `wsl.exe`, distro and WSL1/WSL2; `-Install` runs the elevated install/repair. |
+| `scripts/windows-deploy.cmd` | `cmd.exe` shim for agents that cannot call PowerShell directly; delegates to `windows-deploy.ps1`. |
 | `scripts/preflight.py` | Validates `deploy-inputs.yaml` (CIDRs, TLS, region, models, version gate) and **renders** `out/` — tfvars, Helm values, bundle. The only place inputs become artifacts. |
 | `scripts/apply-stream.py` | Renders `terraform apply -json` as live per-resource progress (start, 10 s `apply_progress`, elapsed, errors), archives `$LITELLM_DEPLOY_HOME/out/apply-timeline.jsonl`, prints the slowest resources. Same plan gate as `apply-infra`. |
 | `scripts/apply-staged.sh` | Applies in dependency order (edge → data → compute → cache → ops) so the slow/risky pieces fail early and metered resources come last. |
-| `scripts/remote-deploy.sh` | Bundles values + chart + Secret + kubeconfig, uploads to the bastion, runs helm there. Subcommands: `deploy`, `verify`, `exec`, `put`. |
+| `scripts/remote-deploy.sh` | Bundles values + chart + Secret + kubeconfig, uploads to the bastion, runs helm there. Subcommands: `bastion-check [--prepare]`, `deploy`, `verify`, `exec`, `put`. |
 | `scripts/render-helm-values.py` | Merges `$LITELLM_DEPLOY_HOME/out/helm-values.yaml` with runtime ELB/image settings. The only place that knows how `elb_mode` maps to Ingress annotations. |
 | `scripts/ingress-apply.sh` | Converges the CCE ELB Ingress: compares live vs rendered, deletes and recreates when the immutable `elb.autocreate` drifted, waits for the ELB private IP, proves readiness. `--check` reports drift, exits 2. |
 | `scripts/gateway-apply.sh` | Gateway API equivalent: waits for `Programmed`, reads the ELB private IP from the Gateway status, proves readiness. No delete/recreate — a Gateway has no immutable annotation. `--check` exits 2 when not Programmed. |
@@ -145,6 +150,7 @@ script, a Terraform module or a document is missing from it.
 | `docs/architecture.md` | Components, failure domains, request path, network segments, upgrade flow. |
 | `architecture.png` / `architecture.zh-CN.png` / `architecture.drawio` / `architecture.zh-CN.drawio` | Rendered topology, deploy-time state, embedded in both READMEs; the `.drawio` files are the editable sources (diagrams.net). Edit a source and re-export both PNGs - see `docs/architecture.md`. |
 | `docs/deployment.md` | Prerequisites, IAM, credentials, step-by-step deploy, what each stage proves. |
+| `docs/windows.md` | Windows/WSL2 setup, the PowerShell wrapper, Hermes/DeepSeek integration, and the environment-check order. |
 | `docs/operations.md` | Scaling, upgrades, rollback, backup/restore, key rotation, day-2 checks. |
 | `docs/security.md` | Secrets, network, TLS, image verification, IAM, who may call the gateway. |
 | `docs/permissions.md` | Required IAM roles per stage, minimal custom policy, CCE agency caveat. |

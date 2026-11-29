@@ -1,9 +1,9 @@
 ---
 name: litellm-huaweicloud-deploy
 description: "Use when deploying HA LiteLLM on Huawei Cloud (private CCE). Terraform builds a private VPC, three-worker CCE, RDS PostgreSQL HA and DCS Redis HA; Helm runs three replicas behind an internal ELB, then verify proves readiness and headers."
-version: 1.4.0
+version: 1.4.1
 license: Apache-2.0
-compatibility: "Needs the repository checkout: every command is repo-relative. Also Terraform 1.17+, Helm 3.16+, kubectl, python3, and Huawei Cloud credentials exported in the shell; only the bastion can reach the cluster and the internal ELB."
+compatibility: "Linux, macOS, or Windows 11/10 with WSL2 (use scripts/windows-setup.ps1 then scripts/windows-deploy.ps1; Bash stages do not run natively). Needs the repository checkout, Terraform 1.17+, Helm 3.16+, kubectl, python3, and Huawei Cloud credentials exported in the shell; only the bastion can reach the cluster and the internal ELB."
 metadata:
   hermes:
     tags: [litellm, huaweicloud, cce, terraform, helm, deployment, internal-only]
@@ -45,6 +45,9 @@ gateway** — the CCE API has no public endpoint and the ELB is internal.
 | `plan` | your machine | cloud API only |
 | `apply-infra` | your machine | cloud API only; 20–40 min |
 | `apply-stream` | your machine | same apply, live per-resource progress from `apply -json` |
+| `setup` | your machine | installs missing toolchain, then runs `host-check` |
+| `host-check` | your machine | OS/WSL, toolchain, disk and credentials before any cloud call |
+| `bastion-check` | **bastion** (driven from your machine) | kubectl/helm/packages; `--prepare` installs them before `deploy-app` |
 | `deploy-app` | **bastion** | needs cluster API + helm |
 | `verify` | **bastion** | the ELB private IP is routable from inside the VPC only, and it only exists after the Ingress reconciles |
 | `ingress` | your machine (drives the bastion) | converges the immutable `elb.autocreate` annotation, then proves the ELB private IP serves |
@@ -81,8 +84,8 @@ gateway** — the CCE API has no public endpoint and the ELB is internal.
 
 The bastion is the only host with a public EIP. `--remote` makes the handoff
 automatic: it bundles rendered values, the chart, the Secret contents and the
-kubeconfig, uploads them, and runs helm there. The bastion needs **only kubectl
-and helm** — no Terraform, no cloud credentials.
+kubeconfig, uploads them, and runs helm there. The bastion needs **kubectl,
+helm and basic shell tools** — no Terraform, no cloud credentials.
 
 ### Envoy Gateway: when and why
 
@@ -153,7 +156,7 @@ A wrong host shows up 20 minutes into `apply-infra`, so settle it first.
 | Linux VM, macOS | supported - the reference setup |
 | Windows + WSL2 (Ubuntu 22.04+) | supported - clone inside the WSL filesystem |
 | Windows + Git Bash | untested - path translation and a no-op `chmod` fail late |
-| Windows native (PowerShell, cmd) | unsupported - the entry points are bash |
+| Windows native (PowerShell, cmd) | supported via wrapper + WSL2 - `scripts/windows-deploy.ps1` |
 
 **Recommended: run the agent on a Linux VM in the cloud**, not a laptop. Hermes
 on a small ECS is the cheapest reliable option, and Claude Code, Codex CLI,
@@ -167,24 +170,21 @@ The repo installs its own toolchain, announced first (AGENTS.md forbids silent
 installs):
 
 ```bash
-./scripts/install-tools.sh --check    # what is missing, exit 1 if anything is
-./scripts/install-tools.sh            # terraform 1.17, helm 3.16, kubectl 1.37, jq, curl, unzip, python3
-DRY_RUN=1 ./scripts/install-tools.sh  # print every command, change nothing
+./scripts/deploy.sh setup    # install missing terraform/helm/kubectl/jq/..., then host-check
 ```
+`setup` announces what it installs (`DRY_RUN=1` previews); `host-check` is read-only and its `[fail]` items block deployment.
 
-The bastion also needs kubectl/helm. Helm is fetched from the Huawei Cloud mirror;
-kubectl still comes from `dl.k8s.io`, which is slow from mainland China. For a
-repeatable run, bake both into a private IMS image and set `bastion_image_name`;
-bootstrap skips binaries that already exist. The local laptop's binaries are
-not copied to the bastion (that is not the handoff model).
+The bastion needs kubectl/helm (and curl/tar/jq). Check it after `apply-infra`:
+`./scripts/deploy.sh bastion-check`; add `--prepare` to download/install missing
+tools before `deploy-app`. Helm uses the Huawei mirror, kubectl `dl.k8s.io`; a
+private IMS image (`bastion_image_name`) is the fast path. Never copy local
+binaries to the bastion - see `docs/deployment-optimizations.md` §6/§8.
 
-On Windows the order matters: `powershell -c "wsl --install -d Ubuntu"`,
-reboot, open Ubuntu, `git clone` **there**, then run the installer. Never clone
-on the Windows side and work from `/mnt/c` - `chmod 700` on the secrets
-directory is a no-op on DrvFs.
-
-An agent without a shell (chat-only UI) cannot run this flow; say so instead of
-starting.
+**Scope:** this file is Bash, not a Windows executable. Native PowerShell/cmd
+cannot run it directly: use `scripts/windows-deploy.ps1` (WSL2) or run the agent
+inside WSL. Git Bash is untested; WSL2 is supported. The bastion is a separate
+Linux host: the skill drives it over SSH and places no repo clone or binaries.
+On Windows: run `scripts\windows-setup.ps1 -Install` once, reboot, clone inside Ubuntu; never `/mnt/c`.
 
 ### 1.2 Read these, in this order
 
@@ -194,6 +194,7 @@ starting.
 3. `deploy-inputs.yaml` — every parameter, with `help` text and validation.
 4. `version-presets.yaml` — the validated LiteLLM baseline.
 5. `docs/sa-checklist.md` — planning checklist; tick it before stage 1.
+6. `docs/deployment-optimizations.md` — environment build lessons (host/bastion checks encode §6/8/9/10); Windows agents: `docs/windows.md`.
 
 ## 2. Collect inputs
 
@@ -272,13 +273,14 @@ Column order: `name | api_base | api_key | model`.
 ## 3. Stage flow
 
 ```bash
-./scripts/install-tools.sh --check # 0. toolchain; installs on consent
+./scripts/deploy.sh setup          # 0. install tools + local OS/WSL check
 ./scripts/deploy.sh preflight      # validate + render out/
 ./scripts/deploy.sh plan           # save tfplan, change nothing
 #   ◄── MANDATORY: a human reads the plan before apply
 ./scripts/deploy.sh apply-infra    # 20–40 min
 ./scripts/deploy.sh apply-stream   # same saved plan, live progress + $LITELLM_DEPLOY_HOME/out/apply-timeline.jsonl
 ./scripts/deploy.sh bastion-key           # writes the generated private key
+./scripts/deploy.sh bastion-check --prepare   # kubectl/helm/packages on the bastion
 ./scripts/deploy.sh --remote deploy-app   # helm on the bastion
 ./scripts/deploy.sh --remote verify       # smoke on the bastion
 ./scripts/deploy.sh ingress              # converge Ingress (idempotent), prove the ELB private IP

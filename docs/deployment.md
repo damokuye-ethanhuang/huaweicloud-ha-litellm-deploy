@@ -15,6 +15,9 @@ tier. Everything else points here:
 ## The flow at a glance
 
 ```
+setup ──────► install missing tools, then host-check (OS/WSL, disk, ssh, credentials)
+        │
+        ▼
 fill deploy-inputs.yaml
         │
         ▼
@@ -30,6 +33,8 @@ fill deploy-inputs.yaml
 [2] apply-infra ─► VPC, subnets, SG, CCE, RDS, DCS, ELB, LTS/AOM, bastion
         │           20–40 min, dominated by CCE
         │           RDS is created EMPTY: databases exist, tables do not
+        ▼
+[2b] bastion-check ► kubectl/helm/curl/tar/jq on the bastion; --prepare installs
         ▼
 [3] deploy-app ──► kubeconfig, Secret, SQL schema migration, helm upgrade
         │           migration Job runs FIRST, then pods start
@@ -52,21 +57,27 @@ Single entry point:
 
 A machine outside the VPC can create infrastructure — cloud APIs are public — but
 it **cannot reach the cluster or the gateway**: the CCE API has no public
-endpoint and the ELB is internal. Only the in-VPC bastion is called a bastion;
-your own machine is just a PC.
+endpoint and the ELB is internal. Only the in-VPC host is called a bastion; the
+off-cloud Ubuntu host is the operator machine.
 
 | Stage | Host | Why |
 |---|---|---|
-| preflight | operator PC | renders artifacts, no cloud calls |
-| plan, apply-infra | operator PC | cloud API only |
+| setup | operator Ubuntu host (off-cloud) | installs missing tools, then runs `host-check` |
+| host-check | operator Ubuntu host (off-cloud) | OS/WSL, toolchain, disk and credentials before any cloud call |
+| preflight | operator Ubuntu host | renders artifacts, no cloud calls |
+| plan, apply-infra | operator Ubuntu host | cloud API only |
+| bastion-check | **bastion** (driven from the operator host) | checks kubectl/helm/packages; `--prepare` downloads/installs missing tools |
 | deploy-app | **bastion** | needs the cluster API and helm |
 | verify | **bastion** | the ELB private IP is routable only inside the VPC |
 | day-2 kubectl / helm / psql | **bastion** | same reason, plus the ops subnet may reach the data layer |
 
 `--remote` automates the handoff: it bundles rendered values, the chart, the
 Secret contents and the kubeconfig, uploads them to `/root/litellm-bundle`, and
-executes helm there. The bastion needs **only kubectl and helm** — no Terraform,
-no cloud credentials, no repo clone.
+executes helm there. The bastion needs kubectl, helm, curl, tar and jq — no
+Terraform, no cloud credentials, no repo clone. `bastion-check --prepare`
+pre-downloads/install the missing tools before `deploy-app`; it does not need a
+kubeconfig (that arrives with the bundle). Never copy the operator's binaries to
+the bastion — see `docs/deployment-optimizations.md` sections 6 and 8.
 
 Every stage is idempotent and re-runnable. `all` exists but must never run
 unattended — it includes `apply`.
@@ -84,7 +95,19 @@ unattended — it includes `apply`.
 | jq, curl | any recent | scripts |
 | Docker | optional | mirroring the image into SWR |
 
-`./scripts/bootstrap.sh` checks all of these and tells you what is missing.
+For a new machine, `./scripts/deploy.sh setup` installs missing tools
+(announced; `DRY_RUN=1` previews) and then runs `./scripts/deploy.sh host-check`.
+`host-check` is the read-only gate: it adds WSL/`/mnt/c`, runtime-home, disk and
+ssh checks, and points at the environment lessons in
+`docs/deployment-optimizations.md` section 6 (tools in the cloud), section 8
+(bastion egress), section 9 (key auth) and section 10 (pre-flight network).
+`./scripts/bootstrap.sh` remains the detailed version report.
+
+The entry points are Bash. Native PowerShell/cmd cannot run them directly. On
+Windows run `scripts/windows-setup.ps1 -Install` once (WSL2 install/repair),
+clone inside the WSL filesystem, then use `scripts/windows-deploy.ps1` or run
+inside WSL. See [`windows.md`](windows.md). The bastion is a separate Linux
+host: this repo drives it over ssh and never installs the repo there.
 
 ### Credentials
 
