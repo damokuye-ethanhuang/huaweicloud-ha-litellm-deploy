@@ -10,16 +10,24 @@
 #   ./scripts/remote-deploy.sh all             # bundle + push + deploy-app + verify
 #   ./scripts/remote-deploy.sh exec <command>  # ad-hoc command on the bastion
 #   ./scripts/remote-deploy.sh put <local>:<remote>
+#   ./scripts/remote-deploy.sh cleanup         # delete the bundle from the bastion
 #
 # Why: the CCE API has no public endpoint and the ELB is internal, so a laptop
 # outside the VPC can create infrastructure (cloud APIs are public) but cannot
 # reach the cluster or the gateway. The bastion is the only public host, so
 # everything in-cluster is executed there.
 #
-# The bundle is self-contained: rendered Helm values, the chart, the Secret
-# contents, the kubeconfig and the smoke test. The bastion therefore needs
-# kubectl, helm and basic shell tools (curl/tar/jq) - no Terraform, no cloud
-# credentials, no repo clone.
+# The bundle is self-contained: rendered Helm values, the chart and the smoke
+# test. The bastion therefore needs kubectl, helm and basic shell tools
+# (curl/tar/jq) - no Terraform, no cloud credentials, no repo clone.
+#
+# Secrets never rest on the bastion. The Secret contents (app.env), the SWR pull
+# credential and the cluster-admin kubeconfig stay in $BUNDLE_DIR/secrets on
+# this machine; every remote command streams them over the SSH session into a
+# private tmpfs directory (/dev/shm when available) that is removed when the
+# command exits, even on failure. Remote commands see the directory as
+# $BUNDLE_SECRETS and get KUBECONFIG pointing into it. `push` only uploads the
+# non-secret part, and wipes any bundle left by an older version of this script.
 #
 # Environment:
 #   BASTION_HOST / BASTION_USER / BASTION_KEY / BASTION_PASSWORD   (ssh access)
@@ -46,6 +54,7 @@ if [ -z "${BASTION_KEY:-}" ] && [ -z "${BASTION_PASSWORD:-}" ] && [ -f "$STATE_D
   BASTION_KEY="$STATE_DIR/bastion_key"
 fi
 REMOTE_DIR="${REMOTE_DIR:-/root/litellm-bundle}"
+SECRETS_BUNDLE_DIR="$BUNDLE_DIR/secrets"
 PROVIDER_ENV_FILE="${PROVIDER_ENV_FILE:-$SECRETS_DIR/app.env}"
 
 remote_host() {
@@ -83,6 +92,7 @@ cmd_bundle() {
   log "rendering bundle into $BUNDLE_DIR"
   rm -rf "$BUNDLE_DIR"
   mkdir -p "$BUNDLE_DIR"
+  (umask 077 && mkdir -p "$SECRETS_BUNDLE_DIR")
 
   local elb cert acl image gateway mode ingress
   mode="$(terraform_output "$TF_DIR" elb_mode)"
@@ -126,18 +136,18 @@ cmd_bundle() {
 
   # Secret contents: Terraform-generated first, provider keys last so an
   # operator-supplied value wins.
-  terraform_output_json "$TF_DIR" app_env |
-    jq -r 'to_entries[] | "\(.key)=\(.value)"' >"$BUNDLE_DIR/app.env"
-  if [ -f "$PROVIDER_ENV_FILE" ]; then
-    log "merging provider keys from $PROVIDER_ENV_FILE"
-    cat "$PROVIDER_ENV_FILE" >>"$BUNDLE_DIR/app.env"
-  else
-    warn "no $PROVIDER_ENV_FILE; model endpoints that authenticate will fail until keys are provided"
-  fi
-  chmod 600 "$BUNDLE_DIR/app.env"
-
-  terraform -chdir="$TF_DIR" output -raw kube_config_raw >"$BUNDLE_DIR/kubeconfig"
-  chmod 600 "$BUNDLE_DIR/kubeconfig"
+  (
+    umask 077
+    terraform_output_json "$TF_DIR" app_env |
+      jq -r 'to_entries[] | "\(.key)=\(.value)"' >"$SECRETS_BUNDLE_DIR/app.env"
+    if [ -f "$PROVIDER_ENV_FILE" ]; then
+      log "merging provider keys from $PROVIDER_ENV_FILE"
+      cat "$PROVIDER_ENV_FILE" >>"$SECRETS_BUNDLE_DIR/app.env"
+    else
+      warn "no $PROVIDER_ENV_FILE; model endpoints that authenticate will fail until keys are provided"
+    fi
+  )
+  write_kubeconfig
 
   cp -R "$REPO/charts/litellm" "$BUNDLE_DIR/chart"
   cp "$REPO/scripts/smoke-test.sh" "$REPO/scripts/lib.sh" "$BUNDLE_DIR/"
@@ -149,8 +159,7 @@ cmd_bundle() {
     log "fetching SWR pull credential (valid 24h)"
     SWR_REGION="${image#swr.}"; SWR_REGION="${SWR_REGION%%.*}"
     if creds="$(SWR_REGION="$SWR_REGION" "$REPO/scripts/mirror-image.sh" --print-creds)"; then
-      printf '%s\n' "$creds" >"$BUNDLE_DIR/swr-cred.env"
-      chmod 600 "$BUNDLE_DIR/swr-cred.env"
+      (umask 077 && printf '%s\n' "$creds" >"$SECRETS_BUNDLE_DIR/swr-cred.env")
     else
       warn "could not fetch SWR credential: $creds - create the pull secret manually (docs/deployment.md §8)"
     fi
@@ -168,7 +177,9 @@ cd "$(dirname "$0")"
 # shellcheck disable=SC1091
 source ./meta.env
 
-export KUBECONFIG="$PWD/kubeconfig"
+# Streamed in by remote-deploy.sh for this command only; never stored here.
+: "${BUNDLE_SECRETS:?run through remote-deploy.sh: secrets are streamed per command}"
+export KUBECONFIG="$BUNDLE_SECRETS/kubeconfig"
 command -v kubectl >/dev/null || { echo "kubectl missing on bastion" >&2; exit 1; }
 command -v helm >/dev/null || { echo "helm missing on bastion" >&2; exit 1; }
 
@@ -179,12 +190,12 @@ done
 
 kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl create namespace "$NAMESPACE"
 kubectl -n "$NAMESPACE" create secret generic litellm-secrets \
-  --from-env-file=./app.env --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  --from-env-file="$BUNDLE_SECRETS/app.env" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
 # Refresh the SWR pull secret when the bundle carries a fresh credential;
 # pods pull over the intranet and cannot fall back to a public registry.
-if [ -f ./swr-cred.env ]; then
-  read -r swr_user swr_pass < ./swr-cred.env
+if [ -f "$BUNDLE_SECRETS/swr-cred.env" ]; then
+  read -r swr_user swr_pass < "$BUNDLE_SECRETS/swr-cred.env"
   if [ -n "$swr_user" ] && [ -n "$swr_pass" ]; then
     swr_server="$(printf '%s' "$IMAGE_REPOSITORY" | sed 's#/.*##')"
     kubectl -n "$NAMESPACE" create secret docker-registry swr-cred \
@@ -211,10 +222,44 @@ cmd_push() {
   setup_ssh
   [ -d "$BUNDLE_DIR" ] || die "no bundle; run './scripts/remote-deploy.sh bundle' first"
   log "uploading bundle to ${REMOTE_HOST}:${REMOTE_DIR}"
-  tar czf - -C "$BUNDLE_DIR" . |
+  # secrets/ stays here: it is streamed per command by remote_secure. The
+  # rm -rf also removes app.env/kubeconfig left by older versions of this script.
+  tar czf - -C "$BUNDLE_DIR" --exclude=./secrets . |
     "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" \
-      "rm -rf '$REMOTE_DIR' && mkdir -p '$REMOTE_DIR' && tar xzf - -C '$REMOTE_DIR' && chmod 700 '$REMOTE_DIR' && chmod 600 '$REMOTE_DIR'/app.env '$REMOTE_DIR'/kubeconfig '$REMOTE_DIR'/swr-cred.env 2>/dev/null || true && echo uploaded"
-  ok "bundle uploaded"
+      "rm -rf '$REMOTE_DIR' && (umask 077 && mkdir -p '$REMOTE_DIR') && tar xzf - -C '$REMOTE_DIR' && chmod 700 '$REMOTE_DIR' && echo uploaded"
+  ok "bundle uploaded (no secrets)"
+}
+
+# ---------------------------------------------------------------- secrets
+write_kubeconfig() {
+  (umask 077 && mkdir -p "$SECRETS_BUNDLE_DIR" &&
+    terraform -chdir="$TF_DIR" output -raw kube_config_raw >"$SECRETS_BUNDLE_DIR/kubeconfig")
+}
+
+# Run a command on the bastion with the secrets available for that command
+# only. They travel inside the SSH session (stdin), land in a 0700 tmpfs
+# directory and are deleted when the remote shell exits - success, failure,
+# Ctrl-C or a dropped connection (SIGHUP). The command's own stdin is empty.
+remote_secure() {
+  local cmd="$1"
+  [ -f "$SECRETS_BUNDLE_DIR/kubeconfig" ] || write_kubeconfig
+  tar czf - -C "$SECRETS_BUNDLE_DIR" . |
+    "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" \
+      "umask 077
+       d=\$(mktemp -d /dev/shm/litellm-secrets.XXXXXX 2>/dev/null || mktemp -d)
+       trap 'rm -rf \"\$d\"' EXIT
+       trap 'exit 130' INT TERM HUP
+       tar xzf - -C \"\$d\" || exit 1
+       export BUNDLE_SECRETS=\"\$d\" KUBECONFIG=\"\$d/kubeconfig\"
+       $cmd"
+}
+
+cmd_cleanup() {
+  setup_ssh
+  log "removing $REMOTE_DIR and stray secret directories from ${REMOTE_HOST}"
+  "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" \
+    "rm -rf '$REMOTE_DIR' /dev/shm/litellm-secrets.* && echo removed"
+  ok "bastion bundle removed"
 }
 
 # ---------------------------------------------------------------- run
@@ -224,15 +269,14 @@ cmd_run() {
   case "$stage" in
     deploy-app)
       log "executing helm install on ${REMOTE_HOST}"
-      "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" "bash '$REMOTE_DIR/install.sh'"
+      remote_secure "bash '$REMOTE_DIR/install.sh'"
       ;;
     verify)
       # The ELB private IP is internal: run the probe where it is routable.
       local gateway
       gateway="$(bundle_gateway)"
       log "executing smoke test on ${REMOTE_HOST} against ${gateway}"
-      "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" \
-        "cd '$REMOTE_DIR' && set -a && . ./app.env && set +a && KUBECONFIG=\$PWD/kubeconfig ./smoke-test.sh '$gateway'"
+      remote_secure "cd '$REMOTE_DIR' && set -a && . \"\$BUNDLE_SECRETS/app.env\" && set +a && ./smoke-test.sh '$gateway'"
       ;;
     *)
       die "unknown remote stage: $stage"
@@ -253,8 +297,7 @@ bundle_gateway() {
     namespace="$(sed -n 's/^NAMESPACE=//p' "$BUNDLE_DIR/meta.env")"
     log "no Terraform endpoint: waiting for the Gateway or Ingress to report one"
     gateway="$(
-      "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" "
-        export KUBECONFIG='$REMOTE_DIR/kubeconfig'
+      remote_secure "
         for i in \$(seq 1 60); do
           v=\$(kubectl -n '$namespace' get gateway -o jsonpath='{.items[0].status.addresses[0].value}' 2>/dev/null)
           if [ -z \"\$v\" ]; then
@@ -331,9 +374,9 @@ cmd_bastion_check() {
 cmd_exec() {
   [ "$#" -gt 0 ] || die "usage: remote-deploy.sh exec <command...>"
   setup_ssh
-  # KUBECONFIG points at the bundle, so day-2 kubectl/helm work with no setup.
-  "${SSH_BIN[@]}" "${SSH_OPTS[@]}" "${SSH_TARGET[@]}" \
-    "export KUBECONFIG='$REMOTE_DIR/kubeconfig'; $*"
+  # KUBECONFIG (and $BUNDLE_SECRETS/app.env) exist for this command only, so
+  # day-2 kubectl/helm work with no setup and leave nothing behind.
+  remote_secure "$*"
 }
 
 cmd_put() {
@@ -367,6 +410,7 @@ case "${1:-all}" in
     shift
     cmd_put "$@"
     ;;
+  cleanup) cmd_cleanup ;;
   all)
     cmd_bundle
     cmd_push
@@ -374,6 +418,6 @@ case "${1:-all}" in
     cmd_run verify
     ;;
   *)
-    die "usage: remote-deploy.sh [bastion-check [--prepare]|bundle|push|deploy-app|verify|all|exec <cmd>|put <local>:<remote>]"
+    die "usage: remote-deploy.sh [bastion-check [--prepare]|bundle|push|deploy-app|verify|all|exec <cmd>|put <local>:<remote>|cleanup]"
     ;;
 esac

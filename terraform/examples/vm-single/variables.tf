@@ -65,9 +65,14 @@ variable "eip_bandwidth_size" {
 }
 
 variable "allowed_ingress_cidrs" {
-  description = "CIDRs allowed to call the gateway on 4000. Restrict this - the lab stack terminates plain HTTP."
+  description = "CIDRs allowed to call the gateway on 4000. Empty means nobody: the lab stack has a public EIP and terminates plain HTTP, so list your own egress ranges."
   type        = list(string)
-  default     = ["0.0.0.0/0"]
+  default     = []
+
+  validation {
+    condition     = alltrue([for c in var.allowed_ingress_cidrs : can(cidrhost(c, 0)) && !endswith(c, "/0")])
+    error_message = "allowed_ingress_cidrs must be valid CIDRs and must not open the API to the whole internet (/0): the API is plain HTTP and carries the master key."
+  }
 }
 
 variable "ssh_ingress_cidrs" {

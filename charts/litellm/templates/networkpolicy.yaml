@@ -1,0 +1,43 @@
+{{- if and .Values.metrics.enabled .Values.metrics.networkPolicy.enabled }}
+# Who may reach the gateway pods:
+#   - the API port (4000): anyone who can already reach the pod. Client traffic
+#     arrives through the internal ELB / Envoy Gateway, health probes come from
+#     the kubelet; this policy does not narrow either.
+#   - the metrics port: only the scraper namespaces / CIDRs listed in
+#     metrics.networkPolicy. The port is not on the Service, so this only matters
+#     for pod-to-pod traffic inside the cluster.
+# Ingress only: egress (RDS, Redis, model providers) is not restricted here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "litellm.fullname" . }}
+  labels:
+    {{- include "litellm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "litellm.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 4000
+    {{- $ns := .Values.metrics.networkPolicy.allowedNamespaces }}
+    {{- $cidrs := .Values.metrics.networkPolicy.allowedCidrs }}
+    {{- if or $ns $cidrs }}
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.metrics.port }}
+      from:
+        {{- range $ns }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . | quote }}
+        {{- end }}
+        {{- range $cidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+    {{- end }}
+{{- end }}

@@ -4,7 +4,7 @@ Terraform + Helm deployment of [LiteLLM](https://github.com/BerriAI/litellm) as 
 highly available OpenAI-compatible AI gateway on Huawei Cloud.
 
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
-![terraform](https://img.shields.io/badge/terraform-%3E%3D1.6-623CE4)
+![terraform](https://img.shields.io/badge/terraform-%3E%3D1.17-623CE4)
 ![litellm](https://img.shields.io/badge/litellm-v1.106.3-1f6feb)
 ![platform](https://img.shields.io/badge/platform-CCE%20%7C%20ECS-c81e28)
 

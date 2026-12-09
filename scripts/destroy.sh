@@ -12,13 +12,16 @@ TF_DIR="${1:-terraform/examples/cce-ha}"
 
 require terraform
 
+# Checked before anything else, so a bare `make destroy` or a mistyped command
+# fails without touching credentials. The Makefile passes CONFIRM through and
+# never sets it itself.
+if [ "${CONFIRM:-}" != "yes" ]; then
+  die "refusing to destroy without CONFIRM=yes (this deletes RDS, DCS, CCE and the VPC). Run: make destroy CONFIRM=yes"
+fi
+
 # destroy is often the last command of a session, run from a shell that never
 # exported the credentials; load them from $LITELLM_DEPLOY_HOME like deploy.sh.
 load_credentials
-
-if [ "${CONFIRM:-}" != "yes" ]; then
-  die "refusing to destroy without CONFIRM=yes (this deletes RDS, DCS, CCE and the VPC)"
-fi
 
 if [ -f "$TF_DIR/terraform.tfstate" ]; then
   warn "state contains plaintext secrets (generated passwords). Destroy removes them from the cloud, not from backups of the state."

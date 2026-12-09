@@ -151,17 +151,27 @@ locals {
         cidr = "0.0.0.0/0"
         note = "DNS to the VPC resolvers"
       }
+      # 80 as well as 443: apt fetches over plain HTTP on the stock Ubuntu
+      # sources, and the bootstrap script runs with `set -e`, so a blocked 80
+      # aborts it and kubectl/helm never get installed. Two single-port rules,
+      # not a 80-443 range, which would also open the 362 ports in between.
+      "bastion-egress-http" = {
+        sg_key    = "bastion"
+        direction = "egress"
+        protocol  = "tcp"
+        from      = 80
+        to        = 80
+        cidr      = "0.0.0.0/0"
+        note      = "apt over plain HTTP"
+      }
       "bastion-egress-https" = {
         sg_key    = "bastion"
         direction = "egress"
         protocol  = "tcp"
-        # 80 as well: apt fetches over plain HTTP on the stock Ubuntu sources, and
-        # the bootstrap script runs with `set -e`, so a blocked 80 aborts it and
-        # kubectl/helm never get installed.
-        from = 80
-        to   = 443
-        cidr = "0.0.0.0/0"
-        note = "apt (80) plus package and chart downloads (443)"
+        from      = 443
+        to        = 443
+        cidr      = "0.0.0.0/0"
+        note      = "Package and chart downloads"
       }
     },
   )

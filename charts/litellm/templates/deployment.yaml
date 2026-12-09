@@ -67,6 +67,13 @@ spec:
             - name: http
               containerPort: 4000
               protocol: TCP
+            {{- if .Values.metrics.enabled }}
+            # Not on the Service: reachable only pod-to-pod, and the
+            # NetworkPolicy narrows that to the scraper.
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+            {{- end }}
           envFrom:
             - secretRef:
                 name: {{ include "litellm.secretName" . }}
@@ -78,6 +85,10 @@ spec:
             {{- if .Values.errorShield.enabled }}
             - name: PYTHONPATH
               value: /app/callbacks
+            {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - name: PROMETHEUS_METRICS_PORT
+              value: {{ .Values.metrics.port | quote }}
             {{- end }}
           volumeMounts:
             - name: config
@@ -122,6 +133,10 @@ spec:
             runAsUser: {{ . }}
             {{- end }}
             allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
       volumes:
         - name: config
           configMap:
