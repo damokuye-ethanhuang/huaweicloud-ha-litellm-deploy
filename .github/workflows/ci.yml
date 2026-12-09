@@ -17,7 +17,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@v3
         with:
-          # Must match .terraform-version and versions.tf (>= 1.17.0).
+          # Must match .terraform-version and the examples' versions.tf (>= 1.17.0).
           # 1.9.8 panics under -target with checkable objects, which is how
           # scripts/apply-staged.sh applies the stack.
           terraform_version: 1.17.0

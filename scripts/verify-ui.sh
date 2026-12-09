@@ -122,7 +122,7 @@ PY
   remote "curl -sf -m 15 '$scheme://$elb_ip/health/readiness'"
   echo
   log "models (master key from the bundle):"
-  remote "set -a; . /root/litellm-bundle/app.env; set +a; curl -sf -m 15 -H \"Authorization: Bearer \$LITELLM_MASTER_KEY\" '$scheme://$elb_ip/v1/models'" \
+  remote "set -a; . \"\$BUNDLE_SECRETS/app.env\"; set +a; curl -sf -m 15 -H \"Authorization: Bearer \$LITELLM_MASTER_KEY\" '$scheme://$elb_ip/v1/models'" \
     | python3 -c 'import json,sys; d=json.load(sys.stdin); print("\n".join("  - "+m["id"] for m in d.get("data",[])))'
   ok "UI verification complete: $OUT_DIR"
 }

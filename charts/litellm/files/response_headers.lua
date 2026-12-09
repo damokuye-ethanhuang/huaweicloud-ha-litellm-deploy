@@ -65,6 +65,23 @@ local function is_ui_path(path)
       or path == "/login" or path:sub(1, 5) == "/sso/"
 end
 
+-- /metrics is for the in-cluster scraper (dedicated port, see values.metrics),
+-- never for callers. LiteLLM already requires a key for it on the API port;
+-- refusing it here as well keeps a leaked or low-privilege virtual key from
+-- reading other teams' spend and model metadata through the ELB.
+local function is_metrics_path(path)
+  local p = string.lower(path)
+  return p == "/metrics" or p:sub(1, 9) == "/metrics/" or p:sub(1, 9) == "/metrics?"
+end
+
+function envoy_on_request(handle)
+  local path = handle:headers():get(":path") or ""
+  if is_metrics_path(path) then
+    handle:respond({[":status"] = "404", ["content-type"] = "application/json"},
+      '{"error":{"message":"Not Found","type":"not_found","code":"404"}}')
+  end
+end
+
 function envoy_on_response(handle)
   local headers = handle:headers()
 

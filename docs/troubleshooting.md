@@ -234,8 +234,8 @@ the deployment.
 Separate provider latency from gateway saturation before changing anything:
 
 ```bash
-kubectl -n litellm port-forward deploy/litellm 4000:4000 &
-curl -s localhost:4000/metrics | grep -E 'remaining_requests|latency_metric_count'
+kubectl -n litellm port-forward deploy/litellm 4001:4001 &
+curl -s localhost:4001/metrics/ | grep -E 'remaining_requests|latency_metric_count'
 ```
 
 - `litellm_remaining_requests_metric` at or near 0 → **saturation**. Requests

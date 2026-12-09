@@ -97,9 +97,19 @@ data:
 
     litellm_settings:
       drop_params: true
-      {{- if .Values.errorShield.enabled }}
-      callbacks: error_shield.handler
+      {{- $callbacks := list }}
+      {{- if .Values.metrics.enabled }}
+      {{- $callbacks = append $callbacks "prometheus" }}
       {{- end }}
+      {{- if .Values.errorShield.enabled }}
+      {{- $callbacks = append $callbacks "error_shield.handler" }}
+      {{- end }}
+      {{- if $callbacks }}
+      callbacks: {{ toJson $callbacks }}
+      {{- end }}
+      # /metrics on the API port needs a LiteLLM key. Scrapers use the dedicated
+      # listener (metrics.port), which is not on the Service.
+      require_auth_for_metrics_endpoint: {{ .Values.metrics.requireAuthOnApiPort }}
       cache: true
       cache_params:
         type: redis
