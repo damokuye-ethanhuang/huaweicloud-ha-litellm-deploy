@@ -71,9 +71,12 @@ off-cloud Ubuntu host is the operator machine.
 | verify | **bastion** | the ELB private IP is routable only inside the VPC |
 | day-2 kubectl / helm / psql | **bastion** | same reason, plus the ops subnet may reach the data layer |
 
-`--remote` automates the handoff: it bundles rendered values, the chart, the
-Secret contents and the kubeconfig, uploads them to `/root/litellm-bundle`, and
-executes helm there. The bastion needs kubectl, helm, curl, tar and jq — no
+`--remote` automates the handoff: it bundles rendered values and the chart,
+uploads them to `/root/litellm-bundle`, and executes helm there. The Secret
+contents, the SWR pull credential and the kubeconfig are **not** uploaded: each
+remote command streams them over its SSH session into a private tmpfs directory
+that is deleted when the command ends, so nothing secret rests on the bastion.
+`./scripts/remote-deploy.sh cleanup` removes the bundle itself. The bastion needs kubectl, helm, curl, tar and jq — no
 Terraform, no cloud credentials, no repo clone. `bastion-check --prepare`
 pre-downloads/install the missing tools before `deploy-app`; it does not need a
 kubeconfig (that arrives with the bundle). Never copy the operator's binaries to
@@ -88,7 +91,7 @@ unattended — it includes `apply`.
 
 | Tool | Version | Purpose |
 |---|---|---|
-| Terraform | >= 1.6 | infrastructure |
+| Terraform | >= 1.17 (pinned in `.terraform-version`; reusable modules accept >= 1.6) | infrastructure; older versions panic under the `-target` applies used by `scripts/apply-staged.sh` |
 | Helm | >= 3.14 | chart |
 | kubectl | >= 1.28 | cluster access |
 | Python 3 | >= 3.9 | preflight, SDK, checks |
@@ -381,9 +384,10 @@ CCE has **no public endpoint**, so this stage belongs on the bastion. Two ways:
 export BASTION_KEY=~/.ssh/litellm-bastion
 ./scripts/deploy.sh --remote deploy-app
 
-# B. manual
-ssh -i "$BASTION_KEY" root@"$(terraform -chdir=terraform/examples/cce-ha output -json bastion | jq -r .public_ip)"
-# on the bastion: /root/litellm-bundle/install.sh (pushed by `remote-deploy.sh push`)
+# B. step by step (secrets still streamed per command, never stored)
+./scripts/remote-deploy.sh push
+./scripts/remote-deploy.sh exec "bash /root/litellm-bundle/install.sh"
+./scripts/remote-deploy.sh cleanup      # optional: remove the bundle afterwards
 ```
 
 `--remote` runs `scripts/remote-deploy.sh`: `bundle` → `push` → helm on the

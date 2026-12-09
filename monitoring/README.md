@@ -37,23 +37,36 @@ LIMIT 50
 
 ## 2. 指标进 AOM
 
-LiteLLM 在 Pod 的 `:4000/metrics` 暴露 Prometheus 指标。chart 已给 Pod 打上采集注解：
+chart 打开了 LiteLLM 的 `prometheus` 回调，并用独立的指标端口
+（`metrics.port`，默认 `4001`，LiteLLM ≥ 1.101 的 `PROMETHEUS_METRICS_PORT`）
+暴露 `/metrics/`。Pod 采集注解指向这个端口：
 
 ```yaml
 podAnnotations:
   prometheus.io/scrape: "true"
-  prometheus.io/port: "4000"
-  prometheus.io/path: "/metrics"
+  prometheus.io/port: "4001"
+  prometheus.io/path: "/metrics/"
   prometheus.io/allow: "true"
 ```
+
+**谁能访问 `/metrics`**（`values.yaml` → `metrics`）：
+
+| 入口 | 结果 | 由什么保证 |
+|---|---|---|
+| 调用方经 ELB / Envoy Gateway 访问 `/metrics` | Gateway 模式直接 404；Ingress 模式要求 LiteLLM Key（`require_auth_for_metrics_endpoint: true`） | `files/response_headers.lua` 的 `envoy_on_request`；`litellm_settings` |
+| 任何人访问 `4001` 端口经 ELB | 不可达 | `4001` 不在 Service 上，ELB / Gateway 只转发 `4000` |
+| 集群内 Pod 访问 `4001` | 只放行 `metrics.networkPolicy.allowedNamespaces`（默认 `monitoring`、`kube-system`）和 `allowedCidrs` | `templates/networkpolicy.yaml` |
+
+采集器不在这两个命名空间时，把它的命名空间加进 `allowedNamespaces`，否则采集会超时。
+独立端口不做 Key 鉴权（LiteLLM 文档的设计），所以访问控制完全靠「不进 Service + NetworkPolicy」。
 
 ```bash
 # 确认注解已生效
 kubectl get pods -n litellm -o jsonpath='{.items[0].metadata.annotations}'
 
 # 直连一个 Pod 看指标有没有出来（堡垒机上执行）
-kubectl -n litellm port-forward deploy/litellm 4000:4000 &
-curl -s localhost:4000/metrics | grep '^litellm_' | head -20
+kubectl -n litellm port-forward deploy/litellm 4001:4001 &
+curl -s localhost:4001/metrics/ | grep '^litellm_' | head -20
 ```
 
 然后在 CCE 控制台启用 **Prometheus 插件**并指向 AOM（Terraform 的
