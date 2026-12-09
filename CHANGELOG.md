@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Bastion no longer stores secrets: `remote-deploy.sh` streams `app.env`, the SWR pull credential and the kubeconfig over each SSH command into a 0700 tmpfs directory that is removed when the command exits. `push` uploads only values, chart and scripts and wipes bundles left by older versions; new `remote-deploy.sh cleanup` removes the bundle.
+- `/metrics` access control: the `prometheus` callback now runs on a dedicated port (`metrics.port`, 4001) that is not on the Service; `require_auth_for_metrics_endpoint: true` on the API port; the Envoy Lua filter answers 404 for `/metrics` in gateway mode; a NetworkPolicy lets only the scraper namespaces/CIDRs reach the metrics port. Pod scrape annotations point at 4001 `/metrics/`.
+- Container drops all Linux capabilities and uses the `RuntimeDefault` seccomp profile.
+- vm-single: `allowed_ingress_cidrs` defaults to `[]` and rejects `/0`.
+- Bastion egress: two single-port rules (80, 443) instead of the 80-443 range.
+
+### Fixed
+
+- `make destroy` no longer sets `CONFIRM=yes` itself; it needs `make destroy CONFIRM=yes`, and `destroy.sh` checks it before loading credentials.
+- The migration hook pod no longer carries the Service/PDB selector labels, so it stops receiving traffic during `helm upgrade` and no longer counts towards the PDB.
+- Docs: Terraform floor is 1.17 (README badge, deployment toolchain table); orphaned `storeModelInDb` comment moved to an explicit value.
+
 ### Added
 
 - `./scripts/deploy.sh setup`: one-command onboarding that installs missing tools (announced, `DRY_RUN=1` supported) and then runs `host-check`; `lib.sh` puts `~/.local/bin` on PATH so no re-login is needed.

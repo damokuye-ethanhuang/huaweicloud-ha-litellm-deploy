@@ -82,8 +82,8 @@ validate: ## Offline validation: modules, chart, monitoring assets, docs links, 
 
 lint: validate ## Alias for validate
 
-destroy: ## Destroy TF_DIR (requires CONFIRM=yes; deletes the database)
-	CONFIRM=yes ./scripts/destroy.sh $(TF_DIR)
+destroy: ## Destroy TF_DIR (requires CONFIRM=yes on the command line; deletes the database)
+	CONFIRM="$(CONFIRM)" ./scripts/destroy.sh $(TF_DIR)
 
 skill-install: ## Symlink the repo skill into ~/.hermes/skills (single source of truth)
 	mkdir -p "$$HOME/.hermes/skills/software-development"

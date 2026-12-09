@@ -20,8 +20,14 @@ spec:
   activeDeadlineSeconds: {{ .Values.migration.activeDeadlineSeconds }}
   template:
     metadata:
+      # Deliberately NOT the selector labels: the Service, the PodDisruptionBudget
+      # and the NetworkPolicy select on name+instance. This pod has no readiness
+      # probe and never listens on 4000, so with those labels it became a Service
+      # endpoint during every pre-upgrade hook (connection refused for the share
+      # of requests it received) and counted towards the PDB's minAvailable.
       labels:
-        {{- include "litellm.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/name: {{ include "litellm.name" . }}-migration
+        app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: migration
     spec:
       restartPolicy: Never
