@@ -109,7 +109,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows-deploy.ps1
 
 wrapper 会检查 WSL2、发行版和仓库路径，再在 WSL 内执行同一 stage。只能调用
 `cmd.exe` 的 agent 可用 `scripts\windows-deploy.cmd host-check`。完整安装、
-Hermes/DeepSeek 接入和环境检查顺序见 [`docs/windows.md`](docs/windows.md)。
+Hermes/DeepSeek 接入和环境检查顺序见 [`docs/windows.zh-CN.md`](docs/windows.zh-CN.md)。
 
 `host-check` 是任何云操作之前的门禁；它额外检查 `/mnt/c` 下的 checkout、不可写的
 runtime home、缺失的 ssh 工具。这些检查依据的现场经验在
@@ -194,7 +194,7 @@ EOF
 | `owner` | `deploy-inputs.yaml` | 负责人，写进资源标签 |
 | `bastion_ssh_cidrs` | `deploy-inputs.yaml` | 允许 SSH 堡垒机的公网出口 IP（唯一接受公网段的地方），通常是执行部署的这台客户端的出口 IP |
 | `client_cidrs` / `admin_cidrs` | `deploy-inputs.yaml` | 谁可以**调用**网关 / 谁可以**访问 Admin UI** 的源网段，见下方说明 |
-| `HW_ACCESS_KEY` / `HW_SECRET_KEY` | `$LITELLM_DEPLOY_HOME/secrets/hw.env` | 由 `./scripts/creds.sh set` 交互写入；四种给法、报错对照、清理验证见 [`docs/credentials.md`](docs/credentials.md) |
+| `HW_ACCESS_KEY` / `HW_SECRET_KEY` | `$LITELLM_DEPLOY_HOME/secrets/hw.env` | 由 `./scripts/creds.sh set` 交互写入；四种给法、报错对照、清理验证见 [`docs/credentials.zh-CN.md`](docs/credentials.zh-CN.md) |
 | 模型 KEY | `secrets/app.env` | 变量名与模型条目的 `api_key_env` 对应 |
 
 **`client_cidrs` / `admin_cidrs` 是什么，要不要动？**
@@ -277,6 +277,23 @@ terraform -chdir=terraform/examples/vm-single apply
 terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM_MASTER_KEY
 ```
 
+## 创建的资源
+
+| 资源 | 默认值 | 说明 |
+|---|---|---|
+| VPC + 5 个子网 | `10.0.0.0/21` | access（ELB 前端）、app（工作节点）、data、ops、vpce /26 |
+| CCE 集群 | `cce.s2.large`，v1.36 | 3 个 master，`overlay_l2`；每个可用区一个节点池 |
+| 工作节点 | 3 × `x1.8u.16g` | 每台 8 vCPU / 16 GiB |
+| RDS PostgreSQL | `rds.pg.n1.xlarge.2.ha` | 跨两个可用区主备 |
+| DCS Redis | `redis.ha.xu1.large.r2.2` | 跨两个可用区主备 |
+| ELB（ingress 模式） | 弹性 L7，2 AZ | 由 CCE Ingress 创建；仅私网 IP |
+| ELB（gateway 模式） | 弹性 **L4** `L4_flavor.elb.pro.max`，2 AZ | 由 Envoy Gateway 插件创建；HTTP/80；无监听器 ACL |
+| NAT | 小型，100 Mbit/s EIP | VPC 的 SNAT；可选 |
+| KMS | 1 个密钥，90 天轮换 | RDS 卷 + 节点盘；别名带两位后缀 |
+| CSMS | 5 个凭据 | 主密钥、盐密钥、数据库、Redis、Grafana 管理员 |
+| LTS | 保留 30 天 | ELB 访问日志、容器 stdout（所有命名空间） |
+| 告警 | 默认关闭 | 需显式启用，见 `enable_alarms` |
+
 ## 版本基线
 
 固定 **LiteLLM `v1.106.3`**（2026-10-24 发布，写作时最新稳定版）：
@@ -286,7 +303,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
   Pod 侧 `DISABLE_SCHEMA_UPDATE=true`）。
 
 版本号只在 `litellm_version` 和 chart `values.yaml` 两处。升级与回滚流程见
-[docs/operations.md](docs/operations.md)。
+[docs/operations.zh-CN.md](docs/operations.zh-CN.md)。
 
 ## 安全模型
 
@@ -300,7 +317,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 - **Provider Key 只进 Kubernetes Secret**，不进 Helm values。
 - **数据面仅 VPC 可达**：RDS/DCS 不绑公网 IP，安全组只放行 VPC 网段。
 
-完整清单见 [docs/security.md](docs/security.md)。
+完整清单见 [docs/security.zh-CN.md](docs/security.zh-CN.md)。
 
 ## 目录结构
 
@@ -317,7 +334,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 | [`monitoring/`](monitoring) | AOM 告警规则 + Grafana 看板 + 接入说明 |
 | [`skills/`](skills) | agent skill（部署流程），`make skill-install` 安装 |
 
-完整清单见 [docs/index.md](docs/index.md)。
+完整清单见 [docs/index.zh-CN.md](docs/index.zh-CN.md)。
 
 ## 验证状态
 
@@ -343,7 +360,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
   `x-litellm-*` 只剩 `x-hwc-call-id`，JSON/SSE 都返回约定 200 字，错误响应无 LiteLLM
   签名；readiness、`/v1/models`、`/ui/`、`tests/mock-llm/verify.sh` 全部通过；
   `terraform destroy` 删除 49 个受管资源，`state list` 为空。完整证据见
-  [`docs/verification-report-2026-11-27.md`](docs/verification-report-2026-11-27.md)。
+  [`docs/verification-report-2026-11-27.zh-CN.md`](docs/verification-report-2026-11-27.zh-CN.md)。
 
 **未验证**，明确标注：
 
@@ -361,16 +378,16 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 
 | 文档 | 内容 |
 |---|---|
-| [docs/index.md](docs/index.md) | **先看这篇**：哪个问题看哪篇文档，以及仓库里每个文件的职责 |
-| [docs/architecture.md](docs/architecture.md) | 组件、故障域、请求链路、升级流程 |
+| [docs/index.zh-CN.md](docs/index.zh-CN.md) | **先看这篇**：哪个问题看哪篇文档，以及仓库里每个文件的职责（[English](docs/index.md)） |
+| [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md) | 组件、故障域、请求链路、升级流程（[English](docs/architecture.md)） |
 | [docs/architecture.png](docs/architecture.png) | 可视化架构（部署中状态），另有 [英文 drawio](docs/architecture.drawio) 和 [中文 drawio](docs/architecture.zh-CN.drawio) |
-| [docs/verification-report-2026-11-27.md](docs/verification-report-2026-11-27.md) | Gateway 模式真实证据：响应头、mock 模型、耗时、缺陷 |
-| [docs/deployment.md](docs/deployment.md) | 前置条件、IAM、凭据、逐步部署 |
-| [docs/windows.md](docs/windows.md) | Windows/WSL2、PowerShell wrapper、Hermes/DeepSeek 接入、检查顺序 |
-| [docs/operations.md](docs/operations.md) | 扩缩容、升级、回滚、备份恢复、密钥轮换 |
-| [docs/security.md](docs/security.md) | 密钥、网络、TLS、镜像验签、IAM、谁可以调用 |
+| [docs/verification-report-2026-11-27.zh-CN.md](docs/verification-report-2026-11-27.zh-CN.md) | Gateway 模式真实证据：响应头、mock 模型、耗时、缺陷（[English](docs/verification-report-2026-11-27.md)） |
+| [docs/deployment.zh-CN.md](docs/deployment.zh-CN.md) | 前置条件、IAM、凭据、逐步部署（[English](docs/deployment.md)） |
+| [docs/windows.zh-CN.md](docs/windows.zh-CN.md) | Windows/WSL2、PowerShell wrapper、Hermes/DeepSeek 接入、检查顺序（[English](docs/windows.md)） |
+| [docs/operations.zh-CN.md](docs/operations.zh-CN.md) | 扩缩容、升级、回滚、备份恢复、密钥轮换（[English](docs/operations.md)） |
+| [docs/security.zh-CN.md](docs/security.zh-CN.md) | 密钥、网络、TLS、镜像验签、IAM、谁可以调用（[English](docs/security.md)） |
 | [docs/sa-checklist.md](docs/sa-checklist.md) | 可勾选的规划清单：网络、外网边界、数据、加密、上线 |
-| [docs/permissions.md](docs/permissions.md) | IAM 最小权限清单、CCE 委托、策略命名（`*FullPolicy`） |
+| [docs/permissions.zh-CN.md](docs/permissions.zh-CN.md) | IAM 最小权限清单、CCE 委托、策略命名（`*FullPolicy`）（[English](docs/permissions.md)） |
 | [docs/inputs-guide.md](docs/inputs-guide.md) | 参数怎么填，模型列表怎么写 |
 | [docs/manual-deployment.md](docs/manual-deployment.md) | 不用 Terraform 时的手工控制台步骤 |
 | [docs/upgrade-procedure.md](docs/upgrade-procedure.md) | 版本升级必须走的流程 |
@@ -378,11 +395,12 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 | [monitoring/alerting-rules.yaml](monitoring/alerting-rules.yaml) | AOM 告警规则（可用性/延迟/错误/饱和） |
 | [monitoring/grafana-dashboard.json](monitoring/grafana-dashboard.json) | Grafana 看板（对接 AOM 的 Prometheus 端点） |
 | [skills/litellm-huaweicloud-deploy/SKILL.md](skills/litellm-huaweicloud-deploy/SKILL.md) | agent skill：阶段流程、堡垒机交接、故障路由 |
-| [docs/cost.md](docs/cost.md) | 资源清单、参考价格、降本手段 |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | 现象 → 原因 → 处理 |
+| [docs/cost.zh-CN.md](docs/cost.zh-CN.md) | 资源清单、参考价格、降本手段（[English](docs/cost.md)） |
+| [docs/troubleshooting.zh-CN.md](docs/troubleshooting.zh-CN.md) | 现象 → 原因 → 处理（[English](docs/troubleshooting.md)） |
 | [docs/deployment-optimizations.md](docs/deployment-optimizations.md) | 真实部署的 22 个坑位：现象、根因、修法 |
-| [docs/modelarts-intranet.md](docs/modelarts-intranet.md) | 通过 VPCEP 私网调用 ModelArts |
-| [docs/huaweicloud-regions.md](docs/huaweicloud-regions.md) | Region、Endpoint、AZ 规律、规格编码 |
+| [docs/modelarts-intranet.zh-CN.md](docs/modelarts-intranet.zh-CN.md) | 通过 VPCEP 私网调用 ModelArts（[English](docs/modelarts-intranet.md)） |
+| [docs/huaweicloud-regions.zh-CN.md](docs/huaweicloud-regions.zh-CN.md) | Region、Endpoint、AZ 规律、规格编码（[English](docs/huaweicloud-regions.md)） |
+| [docs/credentials.zh-CN.md](docs/credentials.zh-CN.md) | AK/SK 的四种提供方式、优先级、报错处理、清除验证（[English](docs/credentials.md)） |
 
 ## 许可证
 

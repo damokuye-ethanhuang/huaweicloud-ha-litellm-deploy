@@ -271,10 +271,10 @@ Common blockers and their meaning are in [AGENTS.md](../AGENTS.md#what-each-chec
 ./scripts/deploy.sh plan
 ```
 
-Writes `out/<project>/tfplan`. Read the plan:
+Writes `terraform/examples/cce-ha/tfplan`. Read the plan:
 
 ```bash
-terraform -chdir=terraform/examples/cce-ha show -no-color out/../tfplan | less
+terraform -chdir=terraform/examples/cce-ha show -no-color tfplan | less
 ```
 
 Look for `-/+` (replacement) and `-` (deletion) on stateful resources — a
@@ -530,8 +530,8 @@ Manual checks, from inside the VPC:
 
 ```bash
 curl -s http://<elb-private-ip>/health/liveliness
-curl -s http://<vip>/health/readiness      # db: connected, redis: connected
-curl -s http://<vip>/v1/models -H "Authorization: Bearer ***" | jq -r '.data[].id'
+curl -s http://<elb-private-ip>/health/readiness      # db: connected, redis: connected
+curl -s http://<elb-private-ip>/v1/models -H "Authorization: Bearer ***" | jq -r '.data[].id'
 ```
 
 Database check — the gateway can serve `/v1/models` from memory even if the
@@ -551,7 +551,7 @@ Then verify the thing smoke tests cannot: **make the primary model fail** and
 confirm the request succeeds on the fallback. That is the entire point of the
 two-model layout, and it is the one check people skip.
 
-The Admin UI is at `http://<vip>/ui`. Do not hand the master key to callers —
+The Admin UI is at `http://<elb-private-ip>/ui`. Do not hand the master key to callers —
 issue a tenant key instead ([security](security.md#who-calls-the-gateway)).
 
 ## 7. After deploy
@@ -666,7 +666,7 @@ only shows up as `ELB.8904` in `kubectl describe ingress`.
 
 When the chart runs the Gateway API path (`gateway.enabled=true`, CCE Envoy
 Gateway add-on), there is no immutable annotation to converge. Select it with
-`elb_mode = gateway`; the renderer sets `gateway.enabled`, port 80 and the
+`elb_mode = gateway`; the renderer sets `gateway.enabled`, the listener port and the
 response-header policy, and Terraform creates no ELB. The same apply installs
 the Envoy Gateway add-on through `huaweicloud_cce_addon` (conditional on
 `elb_mode = gateway`, version `envoy_gateway_version`); no console click is
@@ -674,10 +674,10 @@ needed. The chart names the Gateway `<release>-gateway` so the add-on's
 data-plane Service/Deployment do not collide with the LiteLLM workload, and
 renders an `EnvoyProxy` that carries the internal-ELB annotation plus the
 add-on's hwofficial Envoy image (`gateway_envoy_image`) - the upstream default
-is `docker.io/envoyproxy/envoy`, which the nodes cannot pull. This mode is
-HTTP-only for now: the Gateway terminates
-TLS from a `kubernetes.io/tls` Secret, not from an ELB `certificate_id`, and the
-listener access-control annotations do not apply to the add-on's ELB.
+is `docker.io/envoyproxy/envoy`, which the nodes cannot pull. The listener is HTTP 80 by default and HTTPS 443
+when `gateway_tls_csms_secret_name` names a CSMS certificate; the Gateway then
+terminates TLS from a `kubernetes.io/tls` Secret, not from an ELB `certificate_id`.
+The listener access-control annotations do not apply to the add-on's ELB.
 
 The equivalent stage waits for the Gateway to be `Programmed` and reads the ELB
 private IP from its status:

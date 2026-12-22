@@ -69,9 +69,9 @@ state files on laptops longer than necessary.
 
 | Control | Default |
 |---|---|
-| RDS/DCS exposure | Data subnet, no EIP, security group accepts 5432/6379 only from the app subnet |
+| RDS/DCS exposure | Data subnet, no EIP, security group accepts 5432/6379 only from the app and ops subnets |
 | Gateway ingress (Ingress mode) | internal ELB, no EIP; the ELB listener allow-list (VPC IP address group from `client_cidrs` + `admin_cidrs` + ops subnet) decides who may call `/v1/*` |
-| Gateway ingress (Gateway mode) | internal ELB created by the Envoy Gateway add-on; **no listener ACL** — source restriction is VPC-level. HTTP/80 only in this chart |
+| Gateway ingress (Gateway mode) | internal ELB created by the Envoy Gateway add-on; **no listener ACL** — source restriction is VPC-level. HTTP/80 by default, HTTPS/443 with a CSMS certificate |
 | Admin plane | LiteLLM key scopes; in Ingress mode the network allow-list is shared with API clients because both use the 443 listener. Gateway mode has no listener ACL to share |
 | SSH | only to the bastion, only from `bastion_ssh_cidrs` |
 | Public surface | exactly one: the bastion EIP |
@@ -153,8 +153,8 @@ in the operator's home directory.
 
 ## Application hardening
 
-- `STORE_MODEL_IN_DB=true` means the database, not git, is the source of truth
-  for models after boot. Restrict Admin UI access accordingly.
+- `STORE_MODEL_IN_DB=False` is deliberate: `models.yaml` in git, not the
+  database, is the source of truth for models. Do not turn it on.
 - Keys are for model-scoped authorization only: this stack does not use LiteLLM
   budgeting or rate limiting. Keep each key's `models` list tight — it is the
   only thing stopping one team from consuming another team's model quota.

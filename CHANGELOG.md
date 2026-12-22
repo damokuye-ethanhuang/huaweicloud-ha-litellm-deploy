@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Docs: Chinese translations (`docs/*.zh-CN.md`) for the 15 English-only documents, and the "What gets created" table in `README.zh-CN.md`.
 - Terraform default worker flavor is `x1.8u.16g` (was `c7.xlarge.4`, whose 4 cores cannot fit the 1 vCPU gateway pod after CCE system pods). `resolve-az.py` now reads `node_flavor` from `deploy-inputs.yaml` (it read a key that does not exist and checked AZ stock for `c7.xlarge.2`).
 - Docs: worker node size is stated consistently as 8C16G (`x1.8u.16g` in the verified run); `deployment-optimizations.md` no longer marks the 4-core `c7.xlarge.4` as adopted, and `values.yaml`/`sa-checklist.md` follow. Egress is described as "none by default, optional NAT or VPC endpoint" in README (en/zh) and `architecture.md`.
 - Terraform `tls_mode` defaults to `none` and `enable_https` to `false`, matching `deploy-inputs.yaml`: HTTP 80 until a certificate is configured, then HTTPS 443.
