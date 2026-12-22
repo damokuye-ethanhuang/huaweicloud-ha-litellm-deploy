@@ -369,7 +369,7 @@ Outputs worth knowing:
 | `cluster_id`, `kube_config_raw` | cluster access (sensitive) |
 | `database`, `redis` | connection details (sensitive) |
 | `app_env` | the Secret's contents (sensitive) |
-| `observability` | LTS group/stream, AOM endpoint |
+| `observability` | LTS group, ELB and app streams, whether the ELB access log is bound, AOM endpoint |
 | `encryption` | which branch is active (`kms` / `dew` / `disabled`) |
 
 `terraform output` prints secrets in clear text — treat your scrollback as
@@ -655,6 +655,7 @@ ELB keeps serving). When a subnet, zone list, port or flavor has to change:
 ```bash
 ./scripts/ingress-apply.sh --check    # report drift, change nothing (exit 2 = drift)
 ./scripts/deploy.sh ingress           # delete + recreate, then prove readiness
+CONFIRM=yes ./scripts/deploy.sh elb-logs   # re-bind the access log to the new ELB
 ```
 
 The stage refuses to guess: it reads the desired annotations from the rendered

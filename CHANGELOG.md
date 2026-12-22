@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- LTS: container stdout/stderr of every namespace is collected by Terraform (`huaweicloud_lts_cce_access` into a new app stream, host group `k8s-log-<cluster ID>`). No console step remains in `monitoring/README.md`.
+- `./scripts/deploy.sh elb-logs` (`make elb-logs`): ingress mode binds the Ingress-created ELB's access log to LTS. Terraform finds the ELB by its fixed name, so later applies keep the binding and re-bind a re-created Ingress. `destroy.sh` removes the binding before the Ingress goes. Gateway mode has no ELB access log (layer-4 ELB); its request log is Envoy's stdout.
+- `observability` output: `lts_app_stream_id`, `elb_access_log_bound`.
+
+### Changed
+
+- Terraform `tls_mode` defaults to `none` and `enable_https` to `false`, matching `deploy-inputs.yaml`: HTTP 80 until a certificate is configured, then HTTPS 443.
+- `deploy-inputs.yaml` `log_backend` help now says what `lts` actually configures per `elb_mode`.
+- IAM policy in `docs/permissions.md` adds `lts:topics:*` (host groups, access configs).
+
 ### Security
 
 - Bastion no longer stores secrets: `remote-deploy.sh` streams `app.env`, the SWR pull credential and the kubeconfig over each SSH command into a 0700 tmpfs directory that is removed when the command exits. `push` uploads only values, chart and scripts and wipes bundles left by older versions; new `remote-deploy.sh cleanup` removes the bundle.

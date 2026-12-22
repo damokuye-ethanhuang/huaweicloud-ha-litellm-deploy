@@ -284,6 +284,7 @@ Column order: `name | api_base | api_key | model`.
 ./scripts/deploy.sh --remote deploy-app   # helm on the bastion
 ./scripts/deploy.sh --remote verify       # smoke on the bastion
 ./scripts/deploy.sh ingress              # converge Ingress (idempotent), prove the ELB private IP
+CONFIRM=yes ./scripts/deploy.sh elb-logs # ingress mode: bind that ELB's access log to LTS
 ./scripts/deploy.sh gateway              # Gateway API path: wait for Programmed, prove the ELB private IP
 ./scripts/deploy.sh verify-ui            # /ui/ HTML + screenshot through the bastion
 ./scripts/deploy.sh models --check       # phase 3: what would change

@@ -38,7 +38,7 @@ Every role below is a built-in Huawei Cloud system role.
 | `RDS Administrator` | `huaweicloud_rds_instance`, `huaweicloud_rds_pg_database` | apply |
 | `DCS Administrator` | `huaweicloud_dcs_instance`, `huaweicloud_dcs_flavors` | plan, apply |
 | `KMS Administrator` | `huaweicloud_kms_key`, `huaweicloud_csms_secret` | apply |
-| `LTS Administrator` | `huaweicloud_lts_group`, `huaweicloud_lts_stream` | apply |
+| `LTS Administrator` | `huaweicloud_lts_group`, `huaweicloud_lts_stream`, `huaweicloud_lts_host_group`, `huaweicloud_lts_cce_access` | apply |
 | `AOM Administrator` | `huaweicloud_aom_prom_instance` | apply |
 | `CES Administrator` | `huaweicloud_ces_alarmrule` | apply |
 | `SMN Administrator` | `huaweicloud_smn_topic`, `huaweicloud_smn_subscription` | apply |
@@ -125,7 +125,7 @@ covering exactly the actions this repository uses:
         "rds:instance:*", "rds:database:*", "rds:flavors:list",
         "dcs:instance:*", "dcs:flavors:list",
         "kms:cmk:*", "kms:dek:*", "csms:secret:*",
-        "lts:groups:*", "lts:streams:*",
+        "lts:groups:*", "lts:streams:*", "lts:topics:*",
         "aom:*:get*", "aom:*:list*", "aom:prometheus:*",
         "ces:alarms:*",
         "smn:topic:*",

@@ -59,6 +59,9 @@ verify: ## Readiness, model list and fallback check
 ingress: ## Converge the CCE ELB Ingress and prove the VIP serves
 	./scripts/deploy.sh ingress
 
+elb-logs: ## Ingress mode: bind the Ingress ELB access log to LTS (CONFIRM=yes to apply)
+	CONFIRM="$(CONFIRM)" ./scripts/deploy.sh elb-logs
+
 gateway: ## Wait for the Gateway API entry point and prove the VIP serves
 	./scripts/deploy.sh gateway
 

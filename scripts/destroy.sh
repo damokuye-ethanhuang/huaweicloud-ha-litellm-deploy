@@ -70,6 +70,13 @@ uninstall_release() {
 }
 
 log "terraform destroy ($TF_DIR)"
+# Ingress mode: the access-log binding points at the ELB the Ingress owns.
+# Remove it while that ELB still exists; helm uninstall deletes the ELB.
+if terraform -chdir="$TF_DIR" state list 2>/dev/null | grep -q '^huaweicloud_elb_log.ingress'; then
+  log "removing the Ingress ELB access-log binding before the Ingress goes"
+  terraform -chdir="$TF_DIR" destroy -input=false -auto-approve -target='huaweicloud_elb_log.ingress' \
+    || warn "could not remove the ELB log binding; the full destroy below retries it"
+fi
 uninstall_release
 terraform -chdir="$TF_DIR" destroy -input=false -auto-approve
 ok "destroyed"

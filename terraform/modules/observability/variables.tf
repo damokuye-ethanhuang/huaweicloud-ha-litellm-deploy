@@ -10,7 +10,7 @@ variable "names" {
 }
 
 variable "enable_lts" {
-  description = "Create an LTS log group and stream for load balancer access logs."
+  description = "Create an LTS log group with two streams: load balancer access logs and container stdout."
   type        = bool
   default     = true
 }
