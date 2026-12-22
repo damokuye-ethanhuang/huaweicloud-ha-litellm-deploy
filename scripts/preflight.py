@@ -400,11 +400,12 @@ def check_gateway_mode(v: dict[str, Any], report: Report) -> None:
         report.add(
             "gateway:tls",
             FAIL,
-            "elb_mode = gateway is HTTP-only in this repo (the Gateway needs a "
-            "kubernetes.io/tls Secret, not an ELB certificate_id); set tls_mode = none",
+            "elb_mode = gateway cannot use an ELB certificate_id (Envoy terminates TLS "
+            "from a kubernetes.io/tls Secret); set tls_mode = none, and for HTTPS 443 set "
+            "the Terraform variable gateway_tls_csms_secret_name",
         )
     else:
-        report.add("gateway:tls", OK, "gateway mode uses plain HTTP (:80) and tls_mode=none")
+        report.add("gateway:tls", OK, "gateway mode: tls_mode=none (HTTP 80, or HTTPS 443 from gateway_tls_csms_secret_name)")
 
 
 def check_node_flavor(v: dict[str, Any], report: Report, skip_network: bool) -> None:
