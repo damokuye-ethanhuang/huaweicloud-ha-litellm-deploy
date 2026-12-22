@@ -157,7 +157,7 @@ bootstrap 用 apt + 官方源，`set -e`，所以必须放行：
 | 机型 | 规格 | 可分配内存 | 系统组件 | 单 Pod(4Gi) 后余量 | 结论 |
 |---|---|---|---|---|---|
 | c7.xlarge.2 | 4C8G | 6.14Gi | ~0.9Gi | ~1.2Gi | 放得下但**没有 surge 余量**，滚动更新会卡住 |
-| c7.xlarge.4 | 4C16G | ~14Gi | ~0.9Gi | ~9Gi | 内存够，但 4 核扣掉系统组件后 CPU 不够（见下文）；目前是 Terraform 默认值 |
+| c7.xlarge.4 | 4C16G | ~14Gi | ~0.9Gi | ~9Gi | 内存够，但 4 核扣掉系统组件后 CPU 不够（见下文） |
 | c7.2xlarge.2 | 8C16G | ~14Gi | ~0.9Gi | ~9Gi | 同内存但 CPU 翻倍 |
 
 实测部署最终采用 `x1.8u.16g`（8C16G），与 README、`deploy-inputs.yaml` 一致：
