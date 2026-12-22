@@ -4,20 +4,27 @@
 
 ## 架构图
 
-`architecture.png`（英文）、`architecture.zh-CN.png`（中文）以及可编辑源文件 `architecture.drawio` / `architecture.zh-CN.drawio` 是拓扑图，嵌在两份 README 顶部。图中是**部署时**状态：堡垒机 EIP 还在，之后由 `deploy.sh seal` 删除。
+`architecture.png`（英文）、`architecture.zh-CN.png`（中文）以及可编辑源文件 `architecture.drawio` / `architecture.zh-CN.drawio` 是拓扑图，嵌在两份 README 顶部。图按**华为云 Landing Zone 网络与安全分区**绘制（不画账号边界）：骨干互联区（企业路由器 ER、云防火墙 CFW）、公网接入区（DMZ VPC，统一 EIP / NAT / 上网代理）、业务区（本仓库创建的 VPC）以及托管云服务。图中是**部署时**状态：堡垒机 EIP 还在，之后由 `deploy.sh seal` 删除。
 
-图是静态的，部署脚本不会重新生成它。拓扑变化后，用同样的方式修改两份 `.drawio` 源文件（中英文文件的单元格 ID 相同），并以 2 倍缩放导出两张 PNG，例如用 draw.io 桌面版 CLI：`drawio -x -f png -s 2 -o docs/architecture.png docs/architecture.drawio`。同时更新标题里的日期。版式保持不变：子网画成带标签的分组，每个可用区一个节点框，云服务放右侧一列，可选部分和操作机侧部分放左侧一列，入口模式放右上角框内，部署阶段放底部。虚线框表示可选或默认关闭。
+颜色与线型约定：蓝色区域 = 本仓库创建；黄色虚线 = 企业侧、不由本仓库创建；灰色虚线 = 可选、默认关闭；红框列出代码与 Landing Zone 布局的差异；橙色 **[未自动化]** 标出仓库目前没有配置的部分。
+
+图是静态的，部署脚本不会重新生成它。拓扑变化后，用同样的方式修改两份 `.drawio` 源文件，并以 2 倍缩放导出两张 PNG，例如用 draw.io 桌面版 CLI：`drawio -x -f png -s 2 -o docs/architecture.png docs/architecture.drawio`。同时更新标题里的日期。
 
 图中陈述的内容如下，读者可以对照代码核实：
 
 | 图中元素 | 以此为准 |
 |---|---|
-| 入口端口：Ingress HTTPS 443，Gateway HTTP 80 | `charts/litellm/values.yaml`（`ingress`、`gateway.port`）、`scripts/render-helm-values.py` |
+| 所有入口模式的端口规则：有证书 HTTPS 443，无证书 HTTP 80 | `scripts/render-helm-values.py`；Gateway 证书来自 `gateway_tls_csms_secret_name` |
 | Pod 端口：Service 上的 API 4000，不经 Service 的指标端口 4001 | `templates/deployment.yaml`、`templates/service.yaml`、`values.metrics` |
 | NetworkPolicy：4001 只接受来自采集器命名空间的访问 | `templates/networkpolicy.yaml` |
 | Envoy `/metrics` → 404 和响应头白名单（Gateway 模式） | `charts/litellm/files/response_headers.lua` |
-| 堡垒机不落盘保存任何机密 | `scripts/remote-deploy.sh`（`remote_secure`） |
-| 仅当 `model_endpoint_mode = nat` 时有 NAT；VPN 可选 | `terraform/examples/cce-ha/variables.tf` |
+| data 安全组：5432 / 6379 只放行 app、ops 子网 | `terraform/modules/maas-network` |
+| 堡垒机不落盘保存任何机密；EIP 由 `seal` 删除 | `scripts/remote-deploy.sh`（`remote_secure`）、`scripts/deploy.sh seal` |
+| 仅当 `model_endpoint_mode = nat` 时有 NAT；VPCEP、VPN 可选，默认关闭 | `deploy-inputs.yaml`、`terraform/examples/cce-ha/variables.tf` |
+| 日志由 Terraform 接入 LTS：所有命名空间的容器 stdout；ELB 访问日志（standalone 随 apply，ingress 跑 `deploy.sh elb-logs`，gateway 的四层 ELB 没有） | `terraform/examples/cce-ha/main.tf`、`terraform/modules/observability` |
+| 未自动化：CCE 监控插件采集 :4001、AOM 告警规则导入 | `monitoring/README.md` |
+| 工作节点 `x1.8u.16g`，每个可用区一个 | `deploy-inputs.yaml` 的 `node_flavor`、Terraform `cce_node_flavor` 默认值 |
+| 与 Landing Zone 的差异：VPC 未挂 ER、NAT 建在业务 VPC 内、堡垒机 EIP 不经 ER / VPN | 图中红框；代码里没有任何挂 ER 的资源 |
 
 ## 组件清单
 
