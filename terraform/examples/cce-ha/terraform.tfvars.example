@@ -20,7 +20,7 @@ cce_cluster_version = "v1.31"
 
 // Flavor codes verified in cn-north-4. Re-check when changing region.
 cce_cluster_flavor = "cce.s2.small"
-cce_node_flavor    = "c7.xlarge.4"
+cce_node_flavor    = "x1.8u.16g"
 rds_flavor         = "rds.pg.n1.xlarge.2.ha"
 dcs_flavor         = "redis.ha.xu1.large.r2.2"
 dcs_capacity       = 2

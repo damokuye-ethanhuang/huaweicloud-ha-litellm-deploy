@@ -159,7 +159,10 @@ def main() -> int:
     policy = input_value("az_policy") or "auto"
     preferred = input_list("az_preferred")
     current = input_list("az_list")
-    flavor = input_value("cce_node_flavor") or "c7.xlarge.2"
+    # deploy-inputs.yaml names the key node_flavor (cce_node_flavor is the
+    # Terraform variable it maps to); reading the wrong key checked AZ stock for
+    # a fallback flavor the cluster never uses.
+    flavor = input_value("node_flavor") or "x1.8u.16g"
 
     if not region:
         die("region not found in deploy-inputs.yaml", 2)
