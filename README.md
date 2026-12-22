@@ -13,8 +13,9 @@ highly available OpenAI-compatible AI gateway on Huawei Cloud.
 <sub>Deploy-time state: the bastion's EIP is the only public address and
 `deploy.sh seal` removes it once the deployment is verified. Everything else is
 private - an internal ELB owned by CCE Ingress (default) or by the Envoy Gateway
-add-on (`elb_mode = gateway`), no CCE public endpoint, models reached over the
-VPCEP. Editable sources: <a href="docs/architecture.drawio">English .drawio</a>
+add-on (`elb_mode = gateway`), no CCE public endpoint, no egress by default
+(VPCEP or NAT optional). Drawn in Landing Zone network and security zones; see
+[docs/architecture.md](docs/architecture.md). Editable sources: <a href="docs/architecture.drawio">English .drawio</a>
 and <a href="docs/architecture.zh-CN.drawio">Chinese .drawio</a>; sizes, CIDRs and
 version come from `deploy-inputs.yaml`.</sub>
 
@@ -29,7 +30,7 @@ UI. This repository deploys it the way a platform team would actually run it:
 | Component | Implementation |
 |---|---|
 | Compute | CCE (Kubernetes) with 3 control-plane masters and one worker per AZ (`cce.s2.large`, 3 × `x1.8u.16g` in the verified run) |
-| Entry point | Internal ELB only. **Ingress mode** (default): CCE Ingress controller, elastic L7 flavor, TLS/ACL. **Gateway mode**: CCE Envoy Gateway add-on, elastic **L4** flavor, HTTPRoute + Envoy response-header policy; HTTP-only and no listener ACL in this chart |
+| Entry point | Internal ELB only. **Ingress mode** (default): CCE Ingress controller, elastic L7 flavor, TLS/ACL. **Gateway mode**: CCE Envoy Gateway add-on, elastic **L4** flavor, HTTPRoute + Envoy response-header policy; HTTP 80 by default, HTTPS 443 with a CSMS certificate, no listener ACL |
 | State | RDS for PostgreSQL 16, primary/standby across two AZs |
 | Cache / rate limits | DCS for Redis 7, primary/standby across two AZs |
 | Egress | None by default (fully private). Optional NAT gateway + SNAT (`model_endpoint_mode: nat`) or ModelArts VPC endpoint (`vpcep`) |
@@ -370,8 +371,8 @@ Upgrade policy and rollback are in [docs/operations.md](docs/operations.md).
 - **`LITELLM_SALT_KEY` has `prevent_destroy`.** It encrypts provider
   credentials at rest; replacing it makes them unreadable.
 - **TLS is terminated at the ELB in Ingress mode.** `enable_https = false`
-  exists only for the lab tier and emits a warning. Gateway mode is HTTP-only in
-  this chart; the Envoy-created ELB has no listener ACL, so its source
+  exists only for the lab tier and emits a warning. Gateway mode is HTTP 80 by
+  default and HTTPS 443 with a CSMS certificate; the Envoy-created ELB has no listener ACL, so its source
   restriction is VPC-level.
 - **Provider keys live in a Kubernetes Secret**, created from `$LITELLM_DEPLOY_HOME/secrets/app.env`
   (gitignored) or directly with `kubectl`. They never enter Helm values.

@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Documentation
 
+- Architecture diagrams (English and Chinese) redrawn in Huawei Cloud Landing Zone network and security zones (no account boundaries): enterprise-side ER, CFW and DMZ VPC drawn dashed, the gaps between this code and a Landing Zone layout in a red box, port rule "certificate → 443, none → 80" for every entry mode, LTS wiring as now automated. `docs/architecture.md` explains the zones and maps each element to its source; stale "Gateway HTTP only" sentences corrected.
 - Architecture diagrams (English and Chinese, `.drawio` + PNG) brought in line with the code: entry ports per mode (Ingress HTTPS 443, Gateway HTTP 80), pod API :4000 and metrics :4001 off the Service, NetworkPolicy, Envoy data plane with `/metrics` → 404, bastion with no secrets at rest, optional NAT (only `model_endpoint_mode = nat`) and VPN, the operator's SSH path. Title carries a date instead of "latest". `docs/architecture.md` lists what each element is checked against.
 - Removed the unreferenced draft flow chart `diagrams/litellm-gateway-4c77d3e9.drawio` (it pointed at an outdated credentials path).
 
