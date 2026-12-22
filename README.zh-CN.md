@@ -11,7 +11,7 @@
 
 <sub>部署中状态：堡垒机的 EIP 是唯一的公网地址，验证完成后由 <code>deploy.sh seal</code> 删除；
 其余全为私有——内网 ELB 由 CCE Ingress（默认）或 Envoy Gateway 插件
-（<code>elb_mode = gateway</code>）创建，CCE 无公网端点，模型经 VPCEP 私网访问。
+（<code>elb_mode = gateway</code>）创建，CCE 无公网端点，默认不出网（VPCEP 或 NAT 可选）。按 Landing Zone 网络与安全分区绘制，说明见 <a href="docs/architecture.md">docs/architecture.md</a>。
 可编辑源文件：<a href="docs/architecture.zh-CN.drawio">中文 .drawio</a> 和
 <a href="docs/architecture.drawio">英文 .drawio</a>；图中规格、网段、版本取自
 <code>deploy-inputs.yaml</code>。</sub>
@@ -24,7 +24,7 @@ LiteLLM 用一个 OpenAI 兼容端点统一 100+ 模型提供商，提供虚拟 
 | 组件 | 实现 |
 |---|---|
 | 计算 | CCE（Kubernetes），3 个控制面 master + 每 AZ 一个工作节点池（验证时 `cce.s2.large`，3 × `x1.8u.16g`） |
-| 入口 | 只用内网 ELB。**Ingress 模式**（默认）：CCE Ingress 创建，弹性 L7 规格，支持 TLS/ACL；**Gateway 模式**：CCE Envoy Gateway 插件创建，弹性 **L4** 规格，HTTPRoute + Envoy 响应头策略；本 chart 仅 HTTP、无监听器 ACL |
+| 入口 | 只用内网 ELB。**Ingress 模式**（默认）：CCE Ingress 创建，弹性 L7 规格，支持 TLS/ACL；**Gateway 模式**：CCE Envoy Gateway 插件创建，弹性 **L4** 规格，HTTPRoute + Envoy 响应头策略；默认 HTTP 80，配 CSMS 证书走 HTTPS 443，无监听器 ACL |
 | 状态 | RDS for PostgreSQL 16，跨 2 AZ 主备 |
 | 缓存/限流 | DCS for Redis 7，跨 2 AZ 主备 |
 | 出网 | 默认不出网（完全内网）。可选 NAT 网关 + SNAT（`model_endpoint_mode: nat`）或 ModelArts VPC 终端节点（`vpcep`） |
@@ -313,7 +313,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 - **`LITELLM_SALT_KEY` 带 `prevent_destroy`**：它加密数据库里的 provider
   凭据，换了就解不开。
 - **Ingress 模式下 TLS 在 ELB 终结**，`enable_https = false` 只用于实验环境。
-  Gateway 模式本 chart 仅 HTTP；Envoy 创建的 ELB 没有监听器 ACL，来源限制是 VPC 级。
+  Gateway 模式默认 HTTP 80，配 CSMS 证书走 HTTPS 443；Envoy 创建的 ELB 没有监听器 ACL，来源限制是 VPC 级。
 - **Provider Key 只进 Kubernetes Secret**，不进 Helm values。
 - **数据面仅 VPC 可达**：RDS/DCS 不绑公网 IP，安全组只放行 VPC 网段。
 
