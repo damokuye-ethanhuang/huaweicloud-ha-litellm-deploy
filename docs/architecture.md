@@ -40,11 +40,11 @@ What the picture states, so a reader can check it against the code:
 | Gateway data plane | One Envoy Deployment (Envoy + shutdown manager) in Gateway mode | Managed by the CCE add-on; extra capacity cost, in exchange for Envoy policy |
 | State | RDS PostgreSQL 16 primary/standby, two AZs (`rds.pg.n1.xlarge.2.ha` in the verified run) | Keys, teams, budgets, spend logs, config |
 | Coordination | DCS Redis 7 primary/standby, two AZs (`redis.ha.xu1.large.r2.2` in the verified run) | Cross-replica rate limits, router state, cache |
-| Egress (optional, off by default) | NAT gateway + SNAT, only with `model_endpoint_mode = nat` | Private pods reaching model APIs on the internet; the default design has no public egress |
+| Egress | None by default; optional NAT gateway + SNAT (`model_endpoint_mode = nat`) | Private pods reaching model APIs on the internet only when NAT is enabled |
 | Private models | VPCEP endpoint subnet | Reaching ModelArts/MaaS without any egress |
 | Secrets | CSMS + generated passwords | No static credentials anywhere |
 | Keys | KMS | RDS volume and node disk encryption. The generated alias carries a two-digit suffix so a re-created test stack does not collide with a key in the 7-day pending-deletion window |
-| Logs | LTS + ELB log association | Access logs without an agent |
+| Logs | LTS: ELB log association + CCE stdout access (ICAgent) | Access logs without an agent; container logs of every namespace |
 | Alerts | Cloud Eye → SMN → email | Opt-in; metric names vary by region |
 
 ## Entry point modes
@@ -145,7 +145,7 @@ After the ELB data plane forwards the request:
    Redis.
 2. The router selects a model deployment; retries and fallbacks come from
    `models.yaml` via `router_settings` in the rendered config.
-3. The request leaves through the NAT gateway, or through the ModelArts VPC
+3. The request leaves through the optional NAT gateway, or through the ModelArts VPC
    endpoint when private inference is enabled.
 4. The response returns through the same data plane. In Gateway mode the Lua
    filter sanitizes it before it leaves.
@@ -195,7 +195,7 @@ path; copying them from a laptop is not.
 | Redis primary fails | Brief cache/rate-limit errors | DCS failover; gateway keeps serving |
 | Envoy pod / add-on fails (Gateway mode) | All entry traffic fails; LiteLLM pods stay healthy | Check add-on/Gateway status, Envoy Deployment, then `Programmed`; Ingress mode is unaffected if it is not the active mode |
 | Bad Lua policy (Gateway mode) | Envoy returns 500 for every route | Fix the policy; status must be `Accepted` |
-| NAT gateway fails | No egress to external models | Single NAT is a known limitation; recreate or add a second one |
+| NAT gateway fails (when enabled) | No egress to external models | Single NAT is a known limitation; recreate or add a second one |
 | Bastion unreachable | No in-VPC operations | Console VNC still works; the gateway keeps serving |
 | Bad release | Rolling update stops at `maxUnavailable: 0` | Roll back the image; migrations are not reversible |
 
@@ -240,7 +240,7 @@ half-upgraded fleet.
 
 - **Single region.** Multi-region active/active is out of scope; the LiteLLM
   docs describe a shared-database multi-region topology if you need it.
-- **Single NAT gateway.** Egress is an AZ-scoped dependency.
+- **Single NAT gateway (when enabled).** Egress is an AZ-scoped dependency.
 - **Gateway mode has no listener ACL and no TLS in this chart.** Source
   restriction is VPC-level only. Choose Ingress mode when either is mandatory.
 - **Gateway mode is HTTP-only.** TLS/mTLS on the Gateway API path is future

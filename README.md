@@ -32,10 +32,10 @@ UI. This repository deploys it the way a platform team would actually run it:
 | Entry point | Internal ELB only. **Ingress mode** (default): CCE Ingress controller, elastic L7 flavor, TLS/ACL. **Gateway mode**: CCE Envoy Gateway add-on, elastic **L4** flavor, HTTPRoute + Envoy response-header policy; HTTP-only and no listener ACL in this chart |
 | State | RDS for PostgreSQL 16, primary/standby across two AZs |
 | Cache / rate limits | DCS for Redis 7, primary/standby across two AZs |
-| Egress | NAT gateway + SNAT for private access to model APIs |
+| Egress | None by default (fully private). Optional NAT gateway + SNAT (`model_endpoint_mode: nat`) or ModelArts VPC endpoint (`vpcep`) |
 | Secrets | CSMS (Cloud Secret Management) + generated passwords, never committed |
 | Encryption | KMS key for RDS volumes and CCE node disks |
-| Observability | LTS for ELB access logs, optional Cloud Eye alarms + SMN |
+| Observability | LTS for ELB access logs and container stdout, optional Cloud Eye alarms + SMN |
 | Hybrid access | Optional VPN gateway (tunnel stays manual) |
 | Private model access | Optional VPC endpoint for ModelArts / MaaS |
 
@@ -78,7 +78,7 @@ source address, so the data subnet only allows the app subnet. The ModelArts
 VPC endpoint (optional) is the only other egress path.
 
 Traffic path: client inside the VPC → internal ELB → the selected data plane →
-Service → one of three pods → model provider through NAT (or the ModelArts VPC
+Service → one of three pods → model provider through the optional NAT (or the ModelArts VPC
 endpoint). In **Ingress mode** the data plane is the CCE Ingress controller; in
 **Gateway mode** it is the Envoy Gateway add-on. The Gateway path also applies
 the Lua response-header allow-list: the upstream's 21 `x-litellm-*` headers are
@@ -136,6 +136,7 @@ $EDITOR deploy-inputs.yaml      # the only other file you edit
 ./scripts/deploy.sh --remote deploy-app   # helm, executed on the bastion
 ./scripts/deploy.sh gateway               # elb_mode=gateway: wait for Programmed + private ELB IP
 # or: ./scripts/deploy.sh ingress          # elb_mode=ingress (default): converge the CCE Ingress
+#     CONFIRM=yes ./scripts/deploy.sh elb-logs   # then bind that ELB's access log to LTS
 ./scripts/deploy.sh --remote verify       # smoke test, executed on the bastion
 ./scripts/deploy.sh verify-ui             # HTML + screenshot proof through the bastion
 
@@ -341,7 +342,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 | NAT | small, 100 Mbit/s EIP | SNAT for the VPC; optional |
 | KMS | 1 key, 90-day rotation | RDS volumes + node disks; alias has a two-digit suffix |
 | CSMS | 5 secrets | master key, salt key, DB, Redis, Grafana admin |
-| LTS | 30-day retention | ELB access logs |
+| LTS | 30-day retention | ELB access logs, container stdout (all namespaces) |
 | Alarms | off by default | opt-in, see `enable_alarms` |
 
 ## Version baseline

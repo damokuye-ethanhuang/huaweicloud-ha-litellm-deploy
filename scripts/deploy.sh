@@ -12,6 +12,7 @@
 #   ./scripts/deploy.sh verify
 #   ./scripts/deploy.sh ingress         # converge the CCE ELB Ingress (immutable annotations)
 #   ./scripts/deploy.sh gateway         # wait for the Gateway API entry point, prove it serves
+#   CONFIRM=yes ./scripts/deploy.sh elb-logs  # ingress mode: bind the Ingress ELB access log to LTS
 #   ./scripts/deploy.sh verify-ui       # HTML + screenshot proof through the bastion
 #   ./scripts/deploy.sh models --check  # phase 3: diff models.yaml against what is applied
 #   ./scripts/deploy.sh models --apply  # phase 3: render models + fallbacks, roll the pods
@@ -173,6 +174,7 @@ run_app() {
   INGRESS_ELB_JSON="$(terraform_output_json "$TF_DIR" ingress_elb 2>/dev/null || echo null)"
   GATEWAY_ELB_JSON="$(terraform_output_json "$TF_DIR" gateway_elb 2>/dev/null || echo null)"
   GATEWAY_IMAGE="$(terraform_output "$TF_DIR" gateway_envoy_image 2>/dev/null || true)"
+  GATEWAY_TLS="$(terraform_output "$TF_DIR" gateway_tls_enabled 2>/dev/null || echo false)"
   APP_ENV_JSON="$(terraform_output_json "$TF_DIR" app_env)"
   IMAGE="$(terraform_output "$TF_DIR" litellm_image)"
 
@@ -198,6 +200,19 @@ run_app() {
   fi
   kubectl -n "$NAMESPACE" create secret generic litellm-secrets \
     "${secret_args[@]}" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
+  # Gateway HTTPS (optional): certificate and key from the CSMS secret named
+  # by gateway_tls_csms_secret_name. Written to a 0700 temp dir only for the
+  # kubectl call; the chart references the Secret by name.
+  if [ "$GATEWAY_TLS" = "true" ]; then
+    log "gateway TLS secret litellm-gateway-tls (from CSMS)"
+    tls_dir="$(umask 077 && mktemp -d)"
+    terraform -chdir="$TF_DIR" output -json gateway_tls | jq -r .certificate >"$tls_dir/tls.crt"
+    terraform -chdir="$TF_DIR" output -json gateway_tls | jq -r .private_key >"$tls_dir/tls.key"
+    kubectl -n "$NAMESPACE" create secret tls litellm-gateway-tls \
+      --cert="$tls_dir/tls.crt" --key="$tls_dir/tls.key" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    rm -rf "$tls_dir"
+  fi
 
   # SWR pull secret (supply chain = swr): same 24h credential mirror-image.sh
   # uses; refreshed on every deploy-app so an expired secret never surfaces as
@@ -239,7 +254,8 @@ run_app() {
     --acl-id "$ACL_ID" \
     --ingress-json "$INGRESS_ELB_JSON" \
     --gateway-json "$GATEWAY_ELB_JSON" \
-    --gateway-image "$GATEWAY_IMAGE"
+    --gateway-image "$GATEWAY_IMAGE" \
+    --gateway-tls "$GATEWAY_TLS"
 
   log "helm upgrade --install (migration job runs first as a pre-install hook)"
   helm upgrade --install "$RELEASE" "$REPO/charts/litellm" \
@@ -288,6 +304,34 @@ run_ingress() {
   mode="$(terraform_output "$TF_DIR" elb_mode 2>/dev/null || true)"
   [ "$mode" != "gateway" ] || die "elb_mode=gateway: the Envoy Gateway add-on owns the ELB; run './scripts/deploy.sh gateway' instead"
   "$REPO/scripts/ingress-apply.sh"
+  log "next: CONFIRM=yes ./scripts/deploy.sh elb-logs  (binds this ELB's access log to LTS)"
+}
+
+run_elb_logs() {
+  # The Ingress ELB appears only after deploy-app, so the first apply cannot
+  # bind its access log. Terraform finds it by its fixed name on the next plan
+  # (data.huaweicloud_elb_loadbalancers.ingress). The binding then stays in
+  # state, and a re-created Ingress is re-bound by any later apply.
+  require terraform
+  local mode
+  mode="$(terraform_output "$TF_DIR" elb_mode)"
+  case "$mode" in
+    ingress) ;;
+    standalone) ok "elb_mode=standalone: the access log is bound by apply-infra"; return 0 ;;
+    gateway) ok "elb_mode=gateway: the layer-4 ELB has no access log; Envoy's stdout is collected instead"; return 0 ;;
+  esac
+
+  log "terraform plan (elb-logs: expect huaweicloud_elb_log.ingress to be created or replaced)"
+  terraform -chdir="$TF_DIR" plan -input=false -out=tfplan
+  if [ "${CONFIRM:-}" != "yes" ]; then
+    warn "review the plan above, then re-run: CONFIRM=yes ./scripts/deploy.sh elb-logs"
+    return 0
+  fi
+  terraform -chdir="$TF_DIR" apply -input=false tfplan
+  rm -f "$TF_DIR/tfplan"
+  terraform -chdir="$TF_DIR" state list | grep -q '^huaweicloud_elb_log.ingress' \
+    || die "no Ingress ELB named after this stack was found: run './scripts/deploy.sh ingress' first"
+  ok "Ingress ELB access log bound to LTS"
 }
 
 run_gateway() {
@@ -456,6 +500,7 @@ case "$STAGE" in
   bastion-key) run_bastion_key ;;
   ingress) run_ingress ;;
   gateway) run_gateway ;;
+  elb-logs) run_elb_logs ;;
   verify-ui) run_verify_ui ;;
   models) run_models ;;
   all)
@@ -465,6 +510,6 @@ case "$STAGE" in
     run_verify
     ;;
   *)
-    die "unknown stage '$STAGE' (setup|host-check|preflight|plan|apply-infra|apply-stream|deploy-app|verify|bastion-check|ingress|gateway|verify-ui|bastion-key|models|seal|unseal|all)"
+    die "unknown stage '$STAGE' (setup|host-check|preflight|plan|apply-infra|apply-stream|deploy-app|verify|bastion-check|ingress|gateway|elb-logs|verify-ui|bastion-key|models|seal|unseal|all)"
     ;;
 esac
