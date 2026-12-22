@@ -99,7 +99,7 @@ The defaults in `terraform/examples/cce-ha/variables.tf` were verified in
 
 | Resource | Code |
 |---|---|
-| CCE cluster | `cce.s2.small` |
+| CCE cluster | `cce.s2.large` |
 | CCE node | `x1.8u.16g` |
 | RDS PostgreSQL | `rds.pg.n1.xlarge.2.ha` |
 | DCS Redis | `redis.ha.xu1.large.r2.2` |
