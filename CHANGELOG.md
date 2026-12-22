@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- Architecture diagrams (English and Chinese, `.drawio` + PNG) brought in line with the code: entry ports per mode (Ingress HTTPS 443, Gateway HTTP 80), pod API :4000 and metrics :4001 off the Service, NetworkPolicy, Envoy data plane with `/metrics` → 404, bastion with no secrets at rest, optional NAT (only `model_endpoint_mode = nat`) and VPN, the operator's SSH path. Title carries a date instead of "latest". `docs/architecture.md` lists what each element is checked against.
+- Removed the unreferenced draft flow chart `diagrams/litellm-gateway-4c77d3e9.drawio` (it pointed at an outdated credentials path).
+
 ### Security
 
 - Bastion no longer stores secrets: `remote-deploy.sh` streams `app.env`, the SWR pull credential and the kubeconfig over each SSH command into a 0700 tmpfs directory that is removed when the command exits. `push` uploads only values, chart and scripts and wipes bundles left by older versions; new `remote-deploy.sh cleanup` removes the bundle.
