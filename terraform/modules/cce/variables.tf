@@ -94,9 +94,9 @@ variable "availability_zones" {
 }
 
 variable "node_flavor" {
-  description = "Worker node flavor, for example c7.xlarge.4 (4 vCPU / 16 GiB). Flavor codes are region specific."
+  description = "Worker node flavor, for example x1.8u.16g (8 vCPU / 16 GiB, the verified size). Flavor codes are region specific."
   type        = string
-  default     = "c7.xlarge.4"
+  default     = "x1.8u.16g"
 }
 
 variable "node_count_per_az" {

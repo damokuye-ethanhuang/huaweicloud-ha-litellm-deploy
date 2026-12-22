@@ -100,7 +100,7 @@ The defaults in `terraform/examples/cce-ha/variables.tf` were verified in
 | Resource | Code |
 |---|---|
 | CCE cluster | `cce.s2.small` |
-| CCE node | `c7.xlarge.4` |
+| CCE node | `x1.8u.16g` |
 | RDS PostgreSQL | `rds.pg.n1.xlarge.2.ha` |
 | DCS Redis | `redis.ha.xu1.large.r2.2` |
 | ELB | elastic L7 (`L7_elastic_max`, selected automatically) |

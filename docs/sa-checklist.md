@@ -59,7 +59,7 @@ cp docs/sa-checklist.md docs/sa-checklist.<项目名>.md
 
 | | 项 | 要求 | 自动化 |
 |---|---|---|---|
-| [ ] | `[必选]` 单 Pod 资源下限 | 网关 Pod 需 4Gi 内存，节点最小 `c7.xlarge.2`（4C8G） | `preflight` |
+| [ ] | `[必选]` 单 Pod 资源下限 | 网关 Pod 需 1 vCPU / 4Gi；推荐 8C16G（实测 `x1.8u.16g`），`c7.xlarge.2`（4C8G）放得下但滚动更新没有余量 | `preflight` |
 | [ ] | `[必选]` 副本数 ≥ 2 且跨节点 | 否则单点故障；`PDB minAvailable=2` | `preflight` |
 | [ ] | `[条件]` 反亲和 | 副本数 ≥ 3 时可开 podAntiAffinity 强制跨 AZ | `preflight` |
 | [ ] | `[必选]` 滚动更新策略 | `maxUnavailable=0`，先起新再停旧 | `preflight` |
