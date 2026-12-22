@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Docs: worker node size is stated consistently as 8C16G (`x1.8u.16g` in the verified run); `deployment-optimizations.md` no longer marks the 4-core `c7.xlarge.4` as adopted, and `values.yaml`/`sa-checklist.md` follow. Egress is described as "none by default, optional NAT or VPC endpoint" in README (en/zh) and `architecture.md`.
 - Terraform `tls_mode` defaults to `none` and `enable_https` to `false`, matching `deploy-inputs.yaml`: HTTP 80 until a certificate is configured, then HTTPS 443.
 - `deploy-inputs.yaml` `log_backend` help now says what `lts` actually configures per `elb_mode`.
 - IAM policy in `docs/permissions.md` adds `lts:topics:*` (host groups, access configs).
