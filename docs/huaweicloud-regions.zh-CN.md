@@ -93,7 +93,7 @@ locals {
 
 | 资源 | 编码 |
 |---|---|
-| CCE 集群 | `cce.s2.small` |
+| CCE 集群 | `cce.s2.large` |
 | CCE 节点 | `x1.8u.16g` |
 | RDS PostgreSQL | `rds.pg.n1.xlarge.2.ha` |
 | DCS Redis | `redis.ha.xu1.large.r2.2` |

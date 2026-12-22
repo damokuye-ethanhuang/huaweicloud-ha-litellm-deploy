@@ -214,10 +214,10 @@ out/<project>/
 ./scripts/deploy.sh plan
 ```
 
-生成 `out/<project>/tfplan`。阅读 plan：
+生成 `terraform/examples/cce-ha/tfplan`。阅读 plan：
 
 ```bash
-terraform -chdir=terraform/examples/cce-ha show -no-color out/../tfplan | less
+terraform -chdir=terraform/examples/cce-ha show -no-color tfplan | less
 ```
 
 重点看有状态资源上的 `-/+`（替换）和 `-`（删除）：`huaweicloud_rds_instance` 或 `huaweicloud_cce_cluster` 被替换意味着重建，不是更新。如果替换不在预期内，停下来修正参数，不要 apply。
@@ -417,8 +417,8 @@ kubectl -n litellm get pods                # 3/3 Running, across AZs
 
 ```bash
 curl -s http://<elb-private-ip>/health/liveliness
-curl -s http://<vip>/health/readiness      # db: connected, redis: connected
-curl -s http://<vip>/v1/models -H "Authorization: Bearer ***" | jq -r '.data[].id'
+curl -s http://<elb-private-ip>/health/readiness      # db: connected, redis: connected
+curl -s http://<elb-private-ip>/v1/models -H "Authorization: Bearer ***" | jq -r '.data[].id'
 ```
 
 数据库检查：即使 schema 有问题，网关也可能从内存返回 `/v1/models`，所以要直接确认表：
@@ -433,7 +433,7 @@ psql "$LITELLM_DATABASE_URL" -c "select count(*) from _prisma_migrations where f
 
 然后验证冒烟测试覆盖不到的一点：**让主模型失败**，确认请求在 fallback 上成功。这是双模型布局的全部意义，也是大家最常跳过的一项检查。
 
-Admin UI 位于 `http://<vip>/ui`。不要把主密钥交给调用方，应签发租户 Key（[security](security.zh-CN.md#谁可以调用网关)）。
+Admin UI 位于 `http://<elb-private-ip>/ui`。不要把主密钥交给调用方，应签发租户 Key（[security](security.zh-CN.md#谁可以调用网关)）。
 
 ## 7. 部署之后
 
@@ -516,7 +516,7 @@ CONFIRM=yes ./scripts/deploy.sh elb-logs   # re-bind the access log to the new E
 
 该阶段不靠猜测：它从渲染出的 bundle（helm 使用的同一份文件）读取期望注解，因此“Terraform 说的”和“集群里实际的”不会悄悄分歧。动手之前它先打印解析出的可用区列表和子网 ID，因为 ID 类型填错这种故障只会在 `kubectl describe ingress` 里以 `ELB.8904` 出现。
 
-当 chart 走 Gateway API 路径（`gateway.enabled=true`，CCE Envoy Gateway 插件）时，没有需要收敛的不可变注解。用 `elb_mode = gateway` 选择该路径；渲染器设置 `gateway.enabled`、端口 80 和响应头策略，Terraform 不创建 ELB。同一次 apply 通过 `huaweicloud_cce_addon` 安装 Envoy Gateway 插件（条件是 `elb_mode = gateway`，版本为 `envoy_gateway_version`），不需要在控制台点击。chart 把 Gateway 命名为 `<release>-gateway`，避免插件的数据面 Service/Deployment 与 LiteLLM 工作负载重名，并渲染一个 `EnvoyProxy`，带内网 ELB 注解和插件的 hwofficial Envoy 镜像（`gateway_envoy_image`），因为上游默认值是节点拉不到的 `docker.io/envoyproxy/envoy`。该模式目前仅 HTTP：Gateway 用 `kubernetes.io/tls` Secret 终结 TLS，而不是 ELB 的 `certificate_id`，监听器访问控制注解对插件创建的 ELB 不生效。
+当 chart 走 Gateway API 路径（`gateway.enabled=true`，CCE Envoy Gateway 插件）时，没有需要收敛的不可变注解。用 `elb_mode = gateway` 选择该路径；渲染器设置 `gateway.enabled`、监听端口和响应头策略，Terraform 不创建 ELB。同一次 apply 通过 `huaweicloud_cce_addon` 安装 Envoy Gateway 插件（条件是 `elb_mode = gateway`，版本为 `envoy_gateway_version`），不需要在控制台点击。chart 把 Gateway 命名为 `<release>-gateway`，避免插件的数据面 Service/Deployment 与 LiteLLM 工作负载重名，并渲染一个 `EnvoyProxy`，带内网 ELB 注解和插件的 hwofficial Envoy 镜像（`gateway_envoy_image`），因为上游默认值是节点拉不到的 `docker.io/envoyproxy/envoy`。监听器默认是 HTTP 80；当 `gateway_tls_csms_secret_name` 指向一个 CSMS 证书时为 HTTPS 443，此时 Gateway 用 `kubernetes.io/tls` Secret 终结 TLS，而不是用 ELB 的 `certificate_id`。监听器访问控制注解对插件创建的 ELB 不生效。
 
 对应的阶段等待 Gateway 变为 `Programmed`，并从其状态读取 ELB 私网 IP：
 

@@ -6,7 +6,7 @@
 
 ### `Error: Unsupported argument`
 
-provider 的 schema 变了。本仓库每个模块都按 `huaweicloud/huaweicloud` 1.99.1 校验过；升级 provider 时，先运行 `terraform validate` 再 plan。
+provider 的 schema 变了。本仓库每个模块都按 `huaweicloud/huaweicloud` 1.101.0 校验过；升级 provider 时，先运行 `terraform validate` 再 plan。
 
 ### CCE 创建超时
 
@@ -71,7 +71,7 @@ kubectl -n litellm get events --sort-by=.lastTimestamp | tail -20
 ### ELB 返回 502 / 504
 
 1. `kubectl -n litellm get pods`：三个 Pod 都 Ready 了吗？
-2. `kubectl -n litellm port-forward svc/litellm 4000:443`，然后在本地 curl `/health/readiness`。如果正常，问题在 ELB 与节点之间（安全组或节点端口），不在 LiteLLM。
+2. `kubectl -n litellm port-forward svc/litellm 4000:4000`，然后在本地 curl `/health/readiness`。如果正常，问题在 ELB 与节点之间（安全组或节点端口），不在 LiteLLM。
 3. 在控制台查看 ELB 后端健康状态：全部后端不健康说明健康检查路径或端口不对。
 
 ### `ImagePullBackOff`
@@ -82,7 +82,7 @@ kubectl -n litellm get events --sort-by=.lastTimestamp | tail -20
 SWR_REGION=cn-north-4 SWR_ORG=my-org ./scripts/mirror-image.sh 1.106.3
 ```
 
-并把 `litellm_image_repository` 设为 SWR 路径。同时检查 CCE 节点池能否解析并访问该仓库（存在 NAT 网关）。
+并把 `litellm_image_repository` 设为 SWR 路径。同时检查 CCE 节点池能否解析并访问 SWR（同区域走内网，不需要 NAT 网关）。
 
 ### 迁移 Job 失败
 
@@ -95,7 +95,7 @@ kubectl -n litellm logs job/litellm-migrate-1
 |---|---|
 | `Can't reach database server` | `DATABASE_URL` 错误、RDS 安全组问题，或数据库正在主备切换 |
 | `password authentication failed` | Secret 与 RDS 不同步 |
-| `P1001` / 超时 | 缺少 NAT 或子网路由 |
+| `P1001` / 超时 | 子网路由或安全组挡住了 5432 |
 | 索引构建超时 | `LiteLLM_SpendLogs` 过大；调大 `migration.activeDeadlineSeconds` |
 
 修复后重新执行：
@@ -121,7 +121,7 @@ LiteLLM 的 Prisma 查询引擎会保持内存高水位。chart 给每个 Pod 4 
 该端点需要主密钥：
 
 ```bash
-curl -H "Authorization: Bearer $LITELLM_MASTER_KEY" https://<eip>/v1/models
+curl -H "Authorization: Bearer $LITELLM_MASTER_KEY" http://<elb-private-ip>/v1/models
 ```
 
 如果密钥轮换过，更新 Secret 并重启 Deployment。
@@ -147,7 +147,7 @@ kubectl -n litellm get ingress litellm -o jsonpath='{.metadata.annotations.kuber
 kubectl -n litellm exec deploy/litellm -- printenv REDIS_SSL
 ```
 
-只有 DCS 配置为不使用 TLS 时，才在 `deploy-inputs.yaml` 中设 `redis_ssl_enable = false`；两者混用是 `redis: disconnected` 的常见原因。
+TLS 由 Terraform 变量 `dcs_ssl_enable` 控制（默认 `false`）；DCS 实例与 `REDIS_SSL` 必须一致，否则会出现 `redis: disconnected`。
 
 ### Provider 凭据失效
 

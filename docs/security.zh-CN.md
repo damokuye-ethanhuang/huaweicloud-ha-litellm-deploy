@@ -52,9 +52,9 @@ Terraform state 中仍然包含生成的密码。要把它当机密对待：私�
 
 | 控制项 | 默认值 |
 |---|---|
-| RDS/DCS 暴露面 | data 子网，无 EIP，安全组只接受来自 app 子网的 5432/6379 |
+| RDS/DCS 暴露面 | data 子网，无 EIP，安全组只接受来自 app 和 ops 子网的 5432/6379 |
 | 网关入口（Ingress 模式） | 内网 ELB，无 EIP；由 ELB 监听器白名单（`client_cidrs` + `admin_cidrs` + ops 子网组成的 VPC IP 地址组）决定谁可以调用 `/v1/*` |
-| 网关入口（Gateway 模式） | 由 Envoy Gateway 插件创建的内网 ELB；**没有监听器 ACL**，来源限制在 VPC 级。本 chart 仅 HTTP/80 |
+| 网关入口（Gateway 模式） | 由 Envoy Gateway 插件创建的内网 ELB；**没有监听器 ACL**，来源限制在 VPC 级。默认 HTTP/80，配 CSMS 证书走 HTTPS/443 |
 | 管理面 | LiteLLM Key 的权限范围；Ingress 模式下网络白名单与 API 客户端共用，因为两者使用同一个 443 监听器。Gateway 模式没有可共用的监听器 ACL |
 | SSH | 只能到堡垒机，且只允许来自 `bastion_ssh_cidrs` |
 | 公网暴露面 | 仅一个：堡垒机 EIP |
@@ -107,7 +107,7 @@ ELB 是**内网**的。互联网到网关没有任何路径，所以 `client_cid
 
 ## 应用加固
 
-- `STORE_MODEL_IN_DB=true` 意味着启动之后模型的权威来源是数据库而不是 git。要相应地限制 Admin UI 访问。
+- `STORE_MODEL_IN_DB=False` 是有意设置的：模型的权威来源是 git 中的 `models.yaml`，不是数据库。不要打开它。
 - Key 只用于按模型授权：本方案不使用 LiteLLM 的预算和限流。每个 Key 的 `models` 列表要收紧，它是阻止一个团队消耗另一个团队模型配额的唯一手段。
 - 不需要时不要启用 `store_prompts_in_spend_logs`：提示词是敏感数据，且数据行会很大（LiteLLM 建议预留更多内存）。
 - `allow_requests_on_db_unavailable` 有意**不**启用。启用后，数据库故障期间请求会以受限身份放行；这是可用性与安全的取舍，应当由你明确决定。
