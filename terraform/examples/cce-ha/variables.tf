@@ -232,9 +232,9 @@ variable "vpn_peer_cidrs" {
 # --- TLS ---------------------------------------------------------------------
 
 variable "tls_mode" {
-  description = "elb_cert (public CA), internal_ca (internal CA) or none (lab only)."
+  description = "elb_cert (public CA), internal_ca (internal CA) or none. Default none, matching deploy-inputs.yaml: HTTP 80 until a certificate is configured, then HTTPS 443."
   type        = string
-  default     = "internal_ca"
+  default     = "none"
 
   validation {
     condition     = contains(["elb_cert", "internal_ca", "none"], var.tls_mode)
@@ -243,9 +243,9 @@ variable "tls_mode" {
 }
 
 variable "enable_https" {
-  description = "Terminate TLS at the internal load balancer."
+  description = "Terminate TLS at the internal load balancer. preflight sets it from tls_mode; the default matches tls_mode = none."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "certificate_id" {
@@ -310,7 +310,7 @@ variable "metric_backend" {
 }
 
 variable "enable_lts_logs" {
-  description = "Create the LTS log group/stream and associate it with the ELB."
+  description = "Send logs to LTS: log group, ELB access log binding and container stdout of every namespace."
   type        = bool
   default     = true
 }

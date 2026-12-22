@@ -12,6 +12,7 @@ locals {
   notification_list = var.enable_smn ? [huaweicloud_smn_topic.this[0].topic_urn] : []
 
   elb_stream_name = lookup(var.stream_names, "elb", "${var.names["lts_group"]}-elb-access")
+  app_stream_name = lookup(var.stream_names, "app", "${var.names["lts_group"]}-app")
 }
 
 resource "huaweicloud_lts_group" "this" {
@@ -28,6 +29,18 @@ resource "huaweicloud_lts_stream" "elb" {
 
   group_id              = huaweicloud_lts_group.this[0].id
   stream_name           = local.elb_stream_name
+  enterprise_project_id = var.enterprise_project_id
+  tags                  = local.tags
+}
+
+# Container stdout/stderr of every namespace (LiteLLM, Envoy in gateway mode,
+# kube-system). The collection rule that writes here lives next to the cluster
+# in the example (huaweicloud_lts_cce_access), because it needs the cluster ID.
+resource "huaweicloud_lts_stream" "app" {
+  count = var.enable_lts ? 1 : 0
+
+  group_id              = huaweicloud_lts_group.this[0].id
+  stream_name           = local.app_stream_name
   enterprise_project_id = var.enterprise_project_id
   tags                  = local.tags
 }

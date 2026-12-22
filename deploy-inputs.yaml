@@ -490,7 +490,11 @@ observability:
     required: true
     allowed: [lts, none]
     help: |
-      lts ：日志入 LTS（ELB 访问日志 + CCE 容器标准输出）。
+      lts ：日志入 LTS，全部由 Terraform 配置：
+        - 所有命名空间的容器 stdout/stderr（LiteLLM、gateway 模式的 Envoy、kube-system）
+        - ELB 访问日志：standalone 随 apply 绑定；ingress 在 Ingress 建好后
+          运行 ./scripts/deploy.sh elb-logs 绑定；gateway 是四层 ELB，没有访问日志，
+          请求日志看 Envoy 的 stdout
       none：不采集（仅实验）。
     map_to: terraform.log_backend
 
