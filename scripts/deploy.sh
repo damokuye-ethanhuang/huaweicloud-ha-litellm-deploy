@@ -174,6 +174,7 @@ run_app() {
   INGRESS_ELB_JSON="$(terraform_output_json "$TF_DIR" ingress_elb 2>/dev/null || echo null)"
   GATEWAY_ELB_JSON="$(terraform_output_json "$TF_DIR" gateway_elb 2>/dev/null || echo null)"
   GATEWAY_IMAGE="$(terraform_output "$TF_DIR" gateway_envoy_image 2>/dev/null || true)"
+  GATEWAY_TLS="$(terraform_output "$TF_DIR" gateway_tls_enabled 2>/dev/null || echo false)"
   APP_ENV_JSON="$(terraform_output_json "$TF_DIR" app_env)"
   IMAGE="$(terraform_output "$TF_DIR" litellm_image)"
 
@@ -199,6 +200,19 @@ run_app() {
   fi
   kubectl -n "$NAMESPACE" create secret generic litellm-secrets \
     "${secret_args[@]}" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
+  # Gateway HTTPS (optional): certificate and key from the CSMS secret named
+  # by gateway_tls_csms_secret_name. Written to a 0700 temp dir only for the
+  # kubectl call; the chart references the Secret by name.
+  if [ "$GATEWAY_TLS" = "true" ]; then
+    log "gateway TLS secret litellm-gateway-tls (from CSMS)"
+    tls_dir="$(umask 077 && mktemp -d)"
+    terraform -chdir="$TF_DIR" output -json gateway_tls | jq -r .certificate >"$tls_dir/tls.crt"
+    terraform -chdir="$TF_DIR" output -json gateway_tls | jq -r .private_key >"$tls_dir/tls.key"
+    kubectl -n "$NAMESPACE" create secret tls litellm-gateway-tls \
+      --cert="$tls_dir/tls.crt" --key="$tls_dir/tls.key" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    rm -rf "$tls_dir"
+  fi
 
   # SWR pull secret (supply chain = swr): same 24h credential mirror-image.sh
   # uses; refreshed on every deploy-app so an expired secret never surfaces as
@@ -240,7 +254,8 @@ run_app() {
     --acl-id "$ACL_ID" \
     --ingress-json "$INGRESS_ELB_JSON" \
     --gateway-json "$GATEWAY_ELB_JSON" \
-    --gateway-image "$GATEWAY_IMAGE"
+    --gateway-image "$GATEWAY_IMAGE" \
+    --gateway-tls "$GATEWAY_TLS"
 
   log "helm upgrade --install (migration job runs first as a pre-install hook)"
   helm upgrade --install "$RELEASE" "$REPO/charts/litellm" \

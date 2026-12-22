@@ -14,8 +14,9 @@ Three modes, chosen by the Terraform output `elb_mode`:
               through `kubernetes.io/elb.id`.
   gateway     The CCE Envoy Gateway add-on owns the ELB: the chart creates a
               Gateway + HTTPRoute and the response-header EnvoyExtensionPolicy.
-              HTTP only for now (the Gateway would need a kubernetes.io/tls
-              Secret, which is not the ELB certificate id this command gets).
+              HTTPS 443 when --gateway-tls is given (deploy-app has created the
+              kubernetes.io/tls Secret from CSMS), otherwise HTTP 80. The ELB
+              certificate id cannot be used: Envoy terminates TLS itself.
 
 Both modes render the ELB listener access-control annotations when the VPC IP
 address group exists: that allow-list, not a security group or subnet ACL, is
@@ -32,6 +33,11 @@ try:
     import yaml
 except ImportError:  # pragma: no cover - PyYAML is a documented requirement
     sys.exit("PyYAML is required: pip install pyyaml")
+
+
+# kubernetes.io/tls Secret deploy-app creates from the CSMS secret; the chart
+# only references it by name.
+GATEWAY_TLS_SECRET = "litellm-gateway-tls"
 
 
 def ingress_annotations(cert_id: str, spec: dict, acl_id: str) -> dict:
@@ -137,6 +143,7 @@ def render(
     acl_id: str,
     gateway_spec: dict | None = None,
     gateway_image: str = "",
+    gateway_tls: bool = False,
 ) -> dict:
     values = yaml.safe_load(open(src, encoding="utf-8")) or {}
     repository, _, tag = image.rpartition(":")
@@ -163,7 +170,7 @@ def render(
             sys.exit(
                 "elb_mode = gateway terminates TLS in the Gateway from a kubernetes.io/tls "
                 "Secret; certificate_id is an ELB certificate and cannot be used here. "
-                "Use tls_mode = none for the lab, or add gateway.tls.secretName support."
+                "Keep tls_mode = none and set gateway_tls_csms_secret_name for HTTPS 443."
             )
         values["service"] = dict(values.get("service") or {})
         values["service"].update({"type": "ClusterIP", "port": 4000, "annotations": {}})
@@ -172,8 +179,9 @@ def render(
             "enabled": True,
             "className": "envoy-gateway",
             "host": "",
-            "port": 80,
-            "tls": {"enabled": False, "secretName": ""},
+            # Same rule as the ELB modes: certificate -> HTTPS 443, none -> HTTP 80.
+            "port": 443 if gateway_tls else 80,
+            "tls": {"enabled": gateway_tls, "secretName": GATEWAY_TLS_SECRET if gateway_tls else ""},
             "responseHeaderWhitelist": {"enabled": True},
         }
         if gateway_spec:
@@ -212,6 +220,11 @@ def main() -> None:
     parser.add_argument("--ingress-json", default="null", help="terraform output -json ingress_elb")
     parser.add_argument("--gateway-json", default="null", help="terraform output -json gateway_elb")
     parser.add_argument("--gateway-image", default="", help="terraform output gateway_envoy_image")
+    parser.add_argument(
+        "--gateway-tls",
+        default="false",
+        help="terraform output gateway_tls_enabled: true renders an HTTPS 443 listener",
+    )
     args = parser.parse_args()
 
     spec = json.loads(args.ingress_json) if args.ingress_json.strip() not in ("", "null") else None
@@ -226,6 +239,7 @@ def main() -> None:
         args.acl_id,
         gateway_spec,
         args.gateway_image,
+        args.gateway_tls.strip().lower() == "true",
     )
     with open(args.dst, "w", encoding="utf-8") as handle:
         yaml.safe_dump(values, handle, sort_keys=False)

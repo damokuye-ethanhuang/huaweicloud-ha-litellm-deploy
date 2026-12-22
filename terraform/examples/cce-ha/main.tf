@@ -550,6 +550,32 @@ check "ingress_owns_the_vip" {
   }
 }
 
+# Gateway mode HTTPS (optional): the certificate and key come from a CSMS secret
+# the operator created; deploy-app turns them into a kubernetes.io/tls Secret.
+data "huaweicloud_csms_secret_version" "gateway_tls" {
+  count = var.elb_mode == "gateway" && var.gateway_tls_csms_secret_name != "" ? 1 : 0
+
+  secret_name = var.gateway_tls_csms_secret_name
+}
+
+locals {
+  gateway_tls = length(data.huaweicloud_csms_secret_version.gateway_tls) > 0 ? jsondecode(data.huaweicloud_csms_secret_version.gateway_tls[0].secret_text) : null
+}
+
+check "gateway_tls_secret_shape" {
+  assert {
+    condition     = local.gateway_tls == null || (can(local.gateway_tls.certificate) && can(local.gateway_tls.private_key))
+    error_message = "CSMS secret ${var.gateway_tls_csms_secret_name} must be JSON with the keys certificate and private_key (PEM)."
+  }
+}
+
+check "gateway_tls_only_in_gateway_mode" {
+  assert {
+    condition     = var.gateway_tls_csms_secret_name == "" || var.elb_mode == "gateway"
+    error_message = "gateway_tls_csms_secret_name applies only to elb_mode = gateway; ingress and standalone use certificate_id on the ELB."
+  }
+}
+
 check "tls_has_certificate" {
   assert {
     condition     = var.tls_mode == "none" || var.certificate_id != ""
