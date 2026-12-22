@@ -247,8 +247,9 @@ access:
       gateway：由 CCE 的 Envoy Gateway 插件按 Gateway 对象创建 ELB。apply 时
         Terraform 会用 huaweicloud_cce_addon 自动安装该插件（版本
         envoy_gateway_version，默认 1.0.52；需要 IAM 有 cce:addonInstance:create），
-        不需要手工去插件中心点。本次仅支持 HTTP（tls_mode=none），因为 Gateway 的
-        TLS 用 k8s Secret 而不是 ELB 证书 ID。该路径才能让响应头 Lua 过滤器
+        不需要手工去插件中心点。tls_mode 保持 none：默认 HTTP 80；Terraform 变量
+        gateway_tls_csms_secret_name 指向 CSMS 证书时走 HTTPS 443（Gateway 的 TLS
+        用 k8s Secret，不用 ELB 证书 ID）。该路径才能让响应头 Lua 过滤器
         （EnvoyExtensionPolicy）生效。
     map_to: terraform.elb_mode
 
@@ -490,7 +491,11 @@ observability:
     required: true
     allowed: [lts, none]
     help: |
-      lts ：日志入 LTS（ELB 访问日志 + CCE 容器标准输出）。
+      lts ：日志入 LTS，全部由 Terraform 配置：
+        - 所有命名空间的容器 stdout/stderr（LiteLLM、gateway 模式的 Envoy、kube-system）
+        - ELB 访问日志：standalone 随 apply 绑定；ingress 在 Ingress 建好后
+          运行 ./scripts/deploy.sh elb-logs 绑定；gateway 是四层 ELB，没有访问日志，
+          请求日志看 Envoy 的 stdout
       none：不采集（仅实验）。
     map_to: terraform.log_backend
 

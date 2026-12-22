@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- LTS: container stdout/stderr of every namespace is collected by Terraform (`huaweicloud_lts_cce_access` into a new app stream, host group `k8s-log-<cluster ID>`). No console step remains in `monitoring/README.md`.
+- `./scripts/deploy.sh elb-logs` (`make elb-logs`): ingress mode binds the Ingress-created ELB's access log to LTS. Terraform finds the ELB by its fixed name, so later applies keep the binding and re-bind a re-created Ingress. `destroy.sh` removes the binding before the Ingress goes. Gateway mode has no ELB access log (layer-4 ELB); its request log is Envoy's stdout.
+- `observability` output: `lts_app_stream_id`, `elb_access_log_bound`.
+- Gateway mode can serve HTTPS 443 (optional, off by default): set the Terraform variable `gateway_tls_csms_secret_name` to a CSMS secret holding `{"certificate", "private_key"}` PEM JSON. `deploy-app` (local and `--remote`) creates the `litellm-gateway-tls` kubernetes.io/tls Secret from it and the renderer switches the Gateway listener to HTTPS 443; without it the Gateway stays HTTP 80. The key reaches the bastion only through the per-command tmpfs stream.
+
+### Changed
+
+- Terraform default worker flavor is `x1.8u.16g` (was `c7.xlarge.4`, whose 4 cores cannot fit the 1 vCPU gateway pod after CCE system pods). `resolve-az.py` now reads `node_flavor` from `deploy-inputs.yaml` (it read a key that does not exist and checked AZ stock for `c7.xlarge.2`).
+- Docs: worker node size is stated consistently as 8C16G (`x1.8u.16g` in the verified run); `deployment-optimizations.md` no longer marks the 4-core `c7.xlarge.4` as adopted, and `values.yaml`/`sa-checklist.md` follow. Egress is described as "none by default, optional NAT or VPC endpoint" in README (en/zh) and `architecture.md`.
+- Terraform `tls_mode` defaults to `none` and `enable_https` to `false`, matching `deploy-inputs.yaml`: HTTP 80 until a certificate is configured, then HTTPS 443.
+- `deploy-inputs.yaml` `log_backend` help now says what `lts` actually configures per `elb_mode`.
+- IAM policy in `docs/permissions.md` adds `lts:topics:*` (host groups, access configs).
+
 ### Documentation
 
 - Architecture diagrams (English and Chinese, `.drawio` + PNG) brought in line with the code: entry ports per mode (Ingress HTTPS 443, Gateway HTTP 80), pod API :4000 and metrics :4001 off the Service, NetworkPolicy, Envoy data plane with `/metrics` → 404, bastion with no secrets at rest, optional NAT (only `model_endpoint_mode = nat`) and VPN, the operator's SSH path. Title carries a date instead of "latest". `docs/architecture.md` lists what each element is checked against.

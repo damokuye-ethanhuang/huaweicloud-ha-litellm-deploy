@@ -232,9 +232,9 @@ variable "vpn_peer_cidrs" {
 # --- TLS ---------------------------------------------------------------------
 
 variable "tls_mode" {
-  description = "elb_cert (public CA), internal_ca (internal CA) or none (lab only)."
+  description = "elb_cert (public CA), internal_ca (internal CA) or none. Default none, matching deploy-inputs.yaml: HTTP 80 until a certificate is configured, then HTTPS 443."
   type        = string
-  default     = "internal_ca"
+  default     = "none"
 
   validation {
     condition     = contains(["elb_cert", "internal_ca", "none"], var.tls_mode)
@@ -243,9 +243,9 @@ variable "tls_mode" {
 }
 
 variable "enable_https" {
-  description = "Terminate TLS at the internal load balancer."
+  description = "Terminate TLS at the internal load balancer. preflight sets it from tls_mode; the default matches tls_mode = none."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "certificate_id" {
@@ -310,7 +310,7 @@ variable "metric_backend" {
 }
 
 variable "enable_lts_logs" {
-  description = "Create the LTS log group/stream and associate it with the ELB."
+  description = "Send logs to LTS: log group, ELB access log binding and container stdout of every namespace."
   type        = bool
   default     = true
 }
@@ -359,9 +359,9 @@ variable "cce_cluster_version" {
 }
 
 variable "cce_node_flavor" {
-  description = "Worker node flavor (region specific)."
+  description = "Worker node flavor (region specific). Default x1.8u.16g (8C16G) is the verified size: 4-core flavors leave ~670m after CCE system pods, too little for the 1 vCPU gateway pod."
   type        = string
-  default     = "c7.xlarge.4"
+  default     = "x1.8u.16g"
 }
 
 variable "cce_node_count_per_az" {
@@ -531,6 +531,21 @@ variable "envoy_gateway_image_tag" {
   EOT
   type        = string
   default     = "v1.37.3_1.0.52"
+}
+
+variable "gateway_tls_csms_secret_name" {
+  description = <<-EOT
+    Optional, gateway mode only. Name of an existing CSMS secret whose value is
+    JSON {"certificate": "<PEM chain>", "private_key": "<PEM key>"}. When set,
+    deploy-app creates a kubernetes.io/tls Secret from it and the Gateway
+    listens on HTTPS 443; when empty (default) it stays HTTP 80.
+
+    The Envoy Gateway terminates TLS itself from a Kubernetes Secret, so the
+    ELB certificate_id cannot be used in this mode. The certificate and key
+    are read into Terraform state like the other application secrets.
+  EOT
+  type        = string
+  default     = ""
 }
 
 variable "elb_l4_flavor_name" {

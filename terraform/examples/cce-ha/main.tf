@@ -363,14 +363,84 @@ module "vpcep" {
 }
 
 resource "huaweicloud_elb_log" "this" {
-  # Only the Terraform-owned ELB can be wired to LTS from here. When the ELB is
-  # created by the Ingress controller, enable access logging on the ELB that CCE
-  # created (console or ELB API) - Terraform never sees its ID at plan time.
+  # Standalone: Terraform owns the ELB, so the binding is created with it.
   count = var.enable_lts_logs && var.elb_mode == "standalone" ? 1 : 0
 
   loadbalancer_id = module.elb[0].loadbalancer_id
   log_group_id    = module.observability.log_group_id
   log_topic_id    = module.observability.log_stream_id
+}
+
+# Ingress: the CCE Ingress controller creates the ELB after `deploy-app`, so the
+# first apply cannot see it. Its name is fixed (local.names["elb"], passed to
+# the autocreate annotation), so look it up by name: the first apply finds
+# nothing and binds nothing; `./scripts/deploy.sh elb-logs` after the Ingress
+# exists finds it and binds it. Every later plan keeps the binding, and a
+# re-created Ingress (new ELB ID) is re-bound by the next apply.
+#
+# Gateway mode has no ELB access log: the add-on creates a layer-4 ELB and ELB
+# access logs exist only for HTTP/HTTPS listeners. Envoy's own access log goes
+# to stdout and reaches LTS through huaweicloud_lts_cce_access below.
+data "huaweicloud_elb_loadbalancers" "ingress" {
+  count = var.enable_lts_logs && var.elb_mode == "ingress" ? 1 : 0
+
+  name = local.names["elb"]
+}
+
+locals {
+  ingress_elbs = flatten(data.huaweicloud_elb_loadbalancers.ingress[*].loadbalancers)
+}
+
+resource "huaweicloud_elb_log" "ingress" {
+  count = length(local.ingress_elbs) > 0 ? 1 : 0
+
+  loadbalancer_id = local.ingress_elbs[0].id
+  log_group_id    = module.observability.log_group_id
+  log_topic_id    = module.observability.log_stream_id
+
+  lifecycle {
+    precondition {
+      condition     = length(local.ingress_elbs) == 1 && local.ingress_elbs[0].vpc_id == module.network.vpc_id
+      error_message = "Expected exactly one ELB named ${local.names["elb"]} in this VPC, found ${length(local.ingress_elbs)} with that name. Delete or rename the stray one, then re-run ./scripts/deploy.sh elb-logs."
+    }
+  }
+}
+
+# Container stdout/stderr of every namespace -> LTS app stream. LTS collects
+# through ICAgent and only from hosts in the cluster's custom-identifier host
+# group, named k8s-log-<cluster ID> by convention (the console's "auto repair"
+# creates exactly this group). Creating it here keeps the rule effective
+# without a console step.
+resource "huaweicloud_lts_host_group" "cce" {
+  count = var.enable_lts_logs ? 1 : 0
+
+  name              = "k8s-log-${module.cce.cluster_id}"
+  type              = "linux"
+  agent_access_type = "LABEL"
+  labels            = ["k8s-log-${module.cce.cluster_id}"]
+  tags              = local.common_tags
+}
+
+resource "huaweicloud_lts_cce_access" "stdout" {
+  count = var.enable_lts_logs ? 1 : 0
+
+  name           = replace("${local.names["lts_app"]}-stdout", "-", "_")
+  log_group_id   = module.observability.log_group_id
+  log_stream_id  = module.observability.app_log_stream_id
+  cluster_id     = module.cce.cluster_id
+  host_group_ids = [huaweicloud_lts_host_group.cce[0].id]
+
+  access_config {
+    # Empty name_space_regex = every namespace (litellm, the Envoy data plane
+    # in gateway mode, kube-system). Narrow it here to cut LTS volume.
+    path_type = "container_stdout"
+    stdout    = true
+    stderr    = true
+
+    single_log_format {
+      mode = "system"
+    }
+  }
 }
 
 # -----------------------------------------------------------------------------
@@ -477,6 +547,32 @@ check "ingress_owns_the_vip" {
   assert {
     condition     = var.elb_mode != "ingress" || var.elb_vip_address == ""
     error_message = "elb_vip_address only applies to elb_mode = standalone. With elb_mode = ingress the CCE Ingress controller allocates the ELB private IP from the access (frontend) subnet."
+  }
+}
+
+# Gateway mode HTTPS (optional): the certificate and key come from a CSMS secret
+# the operator created; deploy-app turns them into a kubernetes.io/tls Secret.
+data "huaweicloud_csms_secret_version" "gateway_tls" {
+  count = var.elb_mode == "gateway" && var.gateway_tls_csms_secret_name != "" ? 1 : 0
+
+  secret_name = var.gateway_tls_csms_secret_name
+}
+
+locals {
+  gateway_tls = length(data.huaweicloud_csms_secret_version.gateway_tls) > 0 ? jsondecode(data.huaweicloud_csms_secret_version.gateway_tls[0].secret_text) : null
+}
+
+check "gateway_tls_secret_shape" {
+  assert {
+    condition     = local.gateway_tls == null || (can(local.gateway_tls.certificate) && can(local.gateway_tls.private_key))
+    error_message = "CSMS secret ${var.gateway_tls_csms_secret_name} must be JSON with the keys certificate and private_key (PEM)."
+  }
+}
+
+check "gateway_tls_only_in_gateway_mode" {
+  assert {
+    condition     = var.gateway_tls_csms_secret_name == "" || var.elb_mode == "gateway"
+    error_message = "gateway_tls_csms_secret_name applies only to elb_mode = gateway; ingress and standalone use certificate_id on the ELB."
   }
 }
 

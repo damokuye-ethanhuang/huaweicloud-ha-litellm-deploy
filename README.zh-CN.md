@@ -27,10 +27,10 @@ LiteLLM 用一个 OpenAI 兼容端点统一 100+ 模型提供商，提供虚拟 
 | 入口 | 只用内网 ELB。**Ingress 模式**（默认）：CCE Ingress 创建，弹性 L7 规格，支持 TLS/ACL；**Gateway 模式**：CCE Envoy Gateway 插件创建，弹性 **L4** 规格，HTTPRoute + Envoy 响应头策略；本 chart 仅 HTTP、无监听器 ACL |
 | 状态 | RDS for PostgreSQL 16，跨 2 AZ 主备 |
 | 缓存/限流 | DCS for Redis 7，跨 2 AZ 主备 |
-| 出网 | NAT 网关 + SNAT，私有访问模型 API |
+| 出网 | 默认不出网（完全内网）。可选 NAT 网关 + SNAT（`model_endpoint_mode: nat`）或 ModelArts VPC 终端节点（`vpcep`） |
 | 密钥 | CSMS + 每次部署随机生成，不入库 |
 | 加密 | KMS 加密 RDS 卷与 CCE 节点盘 |
-| 可观测 | LTS 采集 ELB 访问日志，可选 CES 告警 + SMN |
+| 可观测 | LTS 采集 ELB 访问日志和容器标准输出，可选 CES 告警 + SMN |
 | 混合云 | 可选 VPN 网关（隧道手工对接） |
 | 内网推理 | 可选 ModelArts VPCEP 私网接入 |
 
@@ -63,7 +63,7 @@ Pod 运行在容器隧道网络（`overlay_l2`，`172.16.0.0/16`），VPC 不为
 Pod 访问 RDS/Redis 时源地址被转换为节点地址，所以data 子网只放行app 子网。
 
 请求路径：VPC 内客户端 → 内网 ELB → 当前模式的数据面 → Service → 三个 Pod 之一
-→ 经 NAT 或 ModelArts VPCEP 调用模型。Ingress 模式的数据面是 CCE Ingress 控制器；
+→ 经可选的 NAT 或 ModelArts VPCEP 调用模型。Ingress 模式的数据面是 CCE Ingress 控制器；
 Gateway 模式是 Envoy Gateway 插件。Gateway 还会做响应头白名单：上游 21 个
 `x-litellm-*` 全部丢弃，`x-litellm-call-id` 改名为 `x-hwc-call-id`。集群外唯一入口是
 堡垒机（公网 EIP），它只用于 helm/kubectl 和排障。Pod 无状态，需要跨故障保留的数据
@@ -131,6 +131,7 @@ $EDITOR deploy-inputs.yaml      # 另一个需要改的文件
 ./scripts/deploy.sh --remote deploy-app   # 在堡垒机上跑 helm
 ./scripts/deploy.sh gateway               # elb_mode=gateway：等 Programmed + 私网 ELB IP
 # 或：./scripts/deploy.sh ingress          # elb_mode=ingress（默认）：收敛 CCE Ingress
+#     CONFIRM=yes ./scripts/deploy.sh elb-logs   # 再把这个 ELB 的访问日志绑定到 LTS
 ./scripts/deploy.sh --remote verify       # 在堡垒机上做 smoke
 ./scripts/deploy.sh verify-ui             # 通过堡垒机取 HTML + 截图取证
 

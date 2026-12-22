@@ -11,13 +11,17 @@ AOM 告警规则 ──► SMN 主题 ──► 短信 / 邮件 / IM
 
 ## 1. 日志进 LTS
 
-Terraform 已创建日志组和日志流（`observability` 输出里有 ID）。剩下的是采集配置：
+`log_backend: lts` 时全部由 Terraform 配置，不需要控制台操作：
 
-```bash
-# 在 CCE 控制台：集群 → 运维中心 → 日志中心 → 创建采集策略
-#   - 容器的 stdout（LiteLLM 走 stdout，结构化 JSON 行）
-#   - 采集到 terraform output 里的 lts_log_group_id / lts_log_stream_id
-```
+| 日志 | 去向（`observability` 输出） | 由谁配置 |
+| --- | --- | --- |
+| 所有命名空间的容器 stdout/stderr | `lts_app_stream_id` | `huaweicloud_lts_cce_access` + 主机组 `k8s-log-<集群 ID>` |
+| ELB 访问日志（standalone） | `lts_log_stream_id` | apply 时绑定 |
+| ELB 访问日志（ingress） | `lts_log_stream_id` | Ingress 建好后运行 `./scripts/deploy.sh elb-logs` |
+| gateway 模式 | — | 四层 ELB 没有访问日志，请求记录看 Envoy 的 stdout（在 app 流里） |
+
+`terraform output observability` 里的 `elb_access_log_bound` 显示 ELB 访问日志是否已绑定。
+采集靠节点上的 ICAgent；如果 CCE 打开了“采集容器标准输出到 AOM”，stdout 只会进 AOM，需要关掉。
 
 验证：
 

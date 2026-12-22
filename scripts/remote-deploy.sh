@@ -99,6 +99,7 @@ cmd_bundle() {
   ingress="$(terraform_output_json "$TF_DIR" ingress_elb 2>/dev/null || echo null)"
   gateway_elb="$(terraform_output_json "$TF_DIR" gateway_elb 2>/dev/null || echo null)"
   gateway_image="$(terraform_output "$TF_DIR" gateway_envoy_image 2>/dev/null || true)"
+  gateway_tls="$(terraform_output "$TF_DIR" gateway_tls_enabled 2>/dev/null || echo false)"
   elb="$(terraform_output "$TF_DIR" loadbalancer_id)"
   cert="$(terraform_output "$TF_DIR" certificate_id)"
   acl="$(terraform_output "$TF_DIR" client_acl_id 2>/dev/null || true)"
@@ -132,7 +133,8 @@ cmd_bundle() {
     --acl-id "$acl" \
     --ingress-json "$ingress" \
     --gateway-json "$gateway_elb" \
-    --gateway-image "$gateway_image"
+    --gateway-image "$gateway_image" \
+    --gateway-tls "$gateway_tls"
 
   # Secret contents: Terraform-generated first, provider keys last so an
   # operator-supplied value wins.
@@ -145,6 +147,12 @@ cmd_bundle() {
       cat "$PROVIDER_ENV_FILE" >>"$SECRETS_BUNDLE_DIR/app.env"
     else
       warn "no $PROVIDER_ENV_FILE; model endpoints that authenticate will fail until keys are provided"
+    fi
+    # Gateway HTTPS (optional): streamed like app.env, never stored on the bastion.
+    rm -f "$SECRETS_BUNDLE_DIR/gateway-tls.crt" "$SECRETS_BUNDLE_DIR/gateway-tls.key"
+    if [ "$gateway_tls" = "true" ]; then
+      terraform -chdir="$TF_DIR" output -json gateway_tls | jq -r .certificate >"$SECRETS_BUNDLE_DIR/gateway-tls.crt"
+      terraform -chdir="$TF_DIR" output -json gateway_tls | jq -r .private_key >"$SECRETS_BUNDLE_DIR/gateway-tls.key"
     fi
   )
   write_kubeconfig
@@ -191,6 +199,14 @@ done
 kubectl get namespace "$NAMESPACE" >/dev/null 2>&1 || kubectl create namespace "$NAMESPACE"
 kubectl -n "$NAMESPACE" create secret generic litellm-secrets \
   --from-env-file="$BUNDLE_SECRETS/app.env" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
+# Gateway HTTPS: the certificate from CSMS, present only when enabled.
+if [ -f "$BUNDLE_SECRETS/gateway-tls.crt" ]; then
+  kubectl -n "$NAMESPACE" create secret tls litellm-gateway-tls \
+    --cert="$BUNDLE_SECRETS/gateway-tls.crt" --key="$BUNDLE_SECRETS/gateway-tls.key" \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  echo "gateway TLS secret applied"
+fi
 
 # Refresh the SWR pull secret when the bundle carries a fresh credential;
 # pods pull over the intranet and cannot fall back to a public registry.

@@ -44,6 +44,17 @@ output "gateway_elb" {
   } : null
 }
 
+output "gateway_tls_enabled" {
+  description = "True when gateway mode serves HTTPS 443 with the certificate from gateway_tls_csms_secret_name."
+  value       = local.gateway_tls != null
+}
+
+output "gateway_tls" {
+  description = "PEM certificate and key for the Gateway's kubernetes.io/tls Secret (sensitive). Null unless gateway_tls_enabled."
+  value       = local.gateway_tls == null ? null : { certificate = local.gateway_tls.certificate, private_key = local.gateway_tls.private_key }
+  sensitive   = true
+}
+
 output "gateway_envoy_image" {
   description = "Envoy proxy image (repository:tag) the Gateway's EnvoyProxy must use. Null unless elb_mode = gateway."
   value       = var.elb_mode == "gateway" ? "swr.${var.region}.myhuaweicloud.com/hwofficial/envoy:${var.envoy_gateway_image_tag}" : ""
@@ -178,9 +189,12 @@ output "observability" {
   value = {
     lts_log_group_id  = module.observability.log_group_id
     lts_log_stream_id = module.observability.log_stream_id
-    aom_instance_name = var.metric_backend == "aom" ? local.names["aom"] : null
-    aom_query_url     = var.metric_backend == "aom" ? try(huaweicloud_aom_prom_instance.this[0].prom_http_api_endpoint, null) : null
-    aom_retention     = var.metric_backend == "aom" ? var.aom_retention : null
+    lts_app_stream_id = module.observability.app_log_stream_id
+    # Ingress mode: false until `./scripts/deploy.sh elb-logs` runs after the Ingress exists.
+    elb_access_log_bound = length(huaweicloud_elb_log.this) + length(huaweicloud_elb_log.ingress) > 0
+    aom_instance_name    = var.metric_backend == "aom" ? local.names["aom"] : null
+    aom_query_url        = var.metric_backend == "aom" ? try(huaweicloud_aom_prom_instance.this[0].prom_http_api_endpoint, null) : null
+    aom_retention        = var.metric_backend == "aom" ? var.aom_retention : null
   }
 }
 

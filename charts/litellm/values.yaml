@@ -199,8 +199,8 @@ resources:
   # Node math (measured): a c7.xlarge.2 (8 GiB) reports 6.14 GiB allocatable and
   # CCE system pods hold ~0.9 GiB, so one 4Gi pod leaves only ~1.2 GiB - no room
   # for the surge pod a rolling update needs, and none if a zone is lost.
-  # Workers are therefore c7.2xlarge.2 (8C16G, ~14 GiB allocatable): one pod per
-  # AZ at the official size with ~9 GiB spare per node.
+  # Workers are therefore 16 GiB nodes; the verified run uses x1.8u.16g (8C16G,
+  # ~14 GiB allocatable): one pod per AZ at the official size with ~9 GiB spare.
   requests:
     cpu: "1"
     memory: 4Gi
