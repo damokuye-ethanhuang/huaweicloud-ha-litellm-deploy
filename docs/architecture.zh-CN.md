@@ -6,14 +6,25 @@
 
 `architecture.png`（英文）、`architecture.zh-CN.png`（中文）以及可编辑源文件 `architecture.drawio` / `architecture.zh-CN.drawio` 是拓扑图，嵌在两份 README 顶部。图中是**部署时**状态：堡垒机 EIP 还在，之后由 `deploy.sh seal` 删除。
 
-图是静态的，部署脚本不会重新生成它。拓扑变化后，编辑 `.drawio` 源文件，再用 draw.io 桌面版 CLI 导出两张 PNG。版式保持不变：子网画成带标签的分组，每个可用区一个节点框，云服务放右侧一列，入口模式放右上角框内，部署阶段放底部。
+图是静态的，部署脚本不会重新生成它。拓扑变化后，用同样的方式修改两份 `.drawio` 源文件（中英文文件的单元格 ID 相同），并以 2 倍缩放导出两张 PNG，例如用 draw.io 桌面版 CLI：`drawio -x -f png -s 2 -o docs/architecture.png docs/architecture.drawio`。同时更新标题里的日期。版式保持不变：子网画成带标签的分组，每个可用区一个节点框，云服务放右侧一列，可选部分和操作机侧部分放左侧一列，入口模式放右上角框内，部署阶段放底部。虚线框表示可选或默认关闭。
+
+图中陈述的内容如下，读者可以对照代码核实：
+
+| 图中元素 | 以此为准 |
+|---|---|
+| 入口端口：Ingress HTTPS 443，Gateway HTTP 80 | `charts/litellm/values.yaml`（`ingress`、`gateway.port`）、`scripts/render-helm-values.py` |
+| Pod 端口：Service 上的 API 4000，不经 Service 的指标端口 4001 | `templates/deployment.yaml`、`templates/service.yaml`、`values.metrics` |
+| NetworkPolicy：4001 只接受来自采集器命名空间的访问 | `templates/networkpolicy.yaml` |
+| Envoy `/metrics` → 404 和响应头白名单（Gateway 模式） | `charts/litellm/files/response_headers.lua` |
+| 堡垒机不落盘保存任何机密 | `scripts/remote-deploy.sh`（`remote_secure`） |
+| 仅当 `model_endpoint_mode = nat` 时有 NAT；VPN 可选 | `terraform/examples/cce-ha/variables.tf` |
 
 ## 组件清单
 
 | 层 | 资源 | 作用 |
 |---|---|---|
 | 入口（Ingress 模式） | 独享型内网 ELB，弹性 L7 规格，双可用区；由 CCE Ingress 控制器创建 | 无 EIP。监听器白名单（由 `client_cidrs` / `admin_cidrs` / ops 子网组成的 VPC IP 地址组）决定谁能访问 ELB 私网 IP。TLS 在 ELB 上终结 |
-| 入口（Gateway 模式） | CCE **Envoy Gateway** 插件，内网 ELB 由 `EnvoyProxy` 注解创建，弹性 **L4** 规格 | 无 EIP、无公网监听器。Envoy 数据面执行 Gateway API 路由和 Lua 响应头白名单。该模式没有监听器 ACL；本 chart 仅 HTTP |
+| 入口（Gateway 模式） | CCE **Envoy Gateway** 插件，内网 ELB 由 `EnvoyProxy` 注解创建，弹性 **L4** 规格 | 无 EIP、无公网监听器。Envoy 数据面执行 Gateway API 路由和 Lua 响应头白名单。该模式没有监听器 ACL；默认 HTTP 80，配 CSMS 证书走 HTTPS 443 |
 | 公网入口 | 堡垒机上的一个 EIP，位于 ops 子网 | 互联网上唯一的地址；仅 SSH，且只允许来自 `bastion_ssh_cidrs` |
 | 计算 | CCE 集群（实测为 `cce.s2.large`、v1.36），三个工作节点（`x1.8u.16g`），每个可用区一个 | 能承受一个可用区丢失并重新调度 Pod |
 | 应用 | 3 个 LiteLLM 副本，每个 1 个 Uvicorn worker | 无状态；靠副本扩容 |
@@ -34,7 +45,7 @@
 | 模式 | ELB 创建者 | 数据面 | TLS / 来源限制 |
 |---|---|---|---|
 | `ingress`（默认） | CCE ELB Ingress 控制器，依据 `kubernetes.io/elb.autocreate` | CCE Ingress → Service 节点端口 | 支持 ELB 监听器 TLS 和监听器 ACL |
-| `gateway` | CCE Envoy Gateway 插件，依据 `EnvoyProxy` 注解 | Envoy Gateway → HTTPRoute → Service | 本 chart 仅 HTTP；**没有监听器 ACL**，访问控制在 VPC 级 |
+| `gateway` | CCE Envoy Gateway 插件，依据 `EnvoyProxy` 注解 | Envoy Gateway → HTTPRoute → Service | 默认 HTTP 80，配 CSMS 证书走 HTTPS 443；**没有监听器 ACL**，访问控制在 VPC 级 |
 | `standalone` | Terraform `module.elb` | 绑定到该 ELB 的任意 Service | 取决于外部使用方 |
 
 ### Ingress 路径
@@ -48,7 +59,7 @@ ELB 与 Ingress 对象同生共死。该模式下 Terraform 不创建 ELB；私�
 
 ### Gateway 路径
 
-1. VPC 内的客户端访问 Envoy 创建的 ELB 私网 IP 的 **80 端口**。
+1. VPC 内的客户端访问 Envoy 创建的 ELB 私网 IP 的监听端口（默认 **80**；配置了 CSMS 证书时为 443）。
 2. CCE Envoy Gateway 插件此时已经协调好 `Gateway`（`<release>-gateway`）、`HTTPRoute`、`EnvoyProxy` 和 `EnvoyExtensionPolicy`。
 3. Envoy 先应用 HTTPRoute，再应用 Lua 响应头策略：
    - 所有未明确保留的响应头都被删除；
@@ -61,7 +72,7 @@ ELB 与 Ingress 对象同生共死。该模式下 Terraform 不创建 ELB；私�
 Gateway 模式的取舍是有意为之的：
 
 - **插件的 ELB 没有监听器 ACL。** Ingress 的 `elb.acl-*` 注解不生效。如果客户目前要求在负载均衡上强制 `client_cidrs`，请用 Ingress 模式，或在前面加安全组 / NACL。
-- **仅 HTTP。** chart 的 Gateway 监听器是 80 端口；Gateway API 路径上的 TLS/mTLS 尚未实现。
+- **TLS 可选，不支持 mTLS。** 监听器默认 HTTP 80；配置 CSMS 证书后为 HTTPS 443。
 - **多一层数据面。** Envoy Deployment 占用集群容量，并增加一跳网络。
 - **L4 弹性规格。** 数据面是 TCP `LoadBalancer` Service，所以 CCE 校验的是 `l4_flavor_name`（`L4_flavor.elb.pro.max`），而不是 Ingress 的 L7 规格。
 - **策略错误时默认拒绝。** Lua 策略无效时，Envoy Gateway 会给该路由设置 500 直接响应；要确认 `EnvoyExtensionPolicy` 状态为 `Accepted`，而不只是 ELB 有响应。
@@ -162,8 +173,8 @@ flowchart LR
 
 - **单区域。** 多区域双活不在范围内；如有需要，LiteLLM 文档描述了共享数据库的多区域拓扑。
 - **单 NAT 网关（启用时）。** 出网是一个可用区级依赖。
-- **Gateway 模式在本 chart 中没有监听器 ACL 和 TLS。** 来源限制仅在 VPC 级。两者任一是硬性要求时，选 Ingress 模式。
-- **Gateway 模式仅 HTTP。** Gateway API 路径上的 TLS/mTLS 是将来的工作，不是一个现成可用的配置开关。
+- **Gateway 模式没有监听器 ACL。** 来源限制仅在 VPC 级。需要负载均衡层的白名单时，选 Ingress 模式。
+- **Gateway 模式不支持 mTLS。** TLS 是可选项（配 CSMS 证书走 HTTPS 443），双向认证尚未实现。
 - **默认不自动扩缩容。** LiteLLM 副本要几分钟才能起作用，所以 HPA 需显式启用，且只基于 CPU。
 - **Cloud Eye 告警需显式启用。** 指标名和维度因区域而异，猜测会导致第一次 apply 就失败。
 

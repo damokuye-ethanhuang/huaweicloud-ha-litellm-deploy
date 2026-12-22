@@ -213,7 +213,7 @@ Keep each one in step with its English source in the same commit.
 | `out/terraform.tfvars` | preflight | Module inputs derived from `deploy-inputs.yaml` |
 | `$LITELLM_DEPLOY_HOME/out/helm-values.yaml` | preflight | Models, fallbacks, resources, image |
 | `out/bundle.tar.gz` | `--remote` | Chart + values + Secret + kubeconfig for the bastion |
-| `out/tfplan` | `plan` | The saved plan `apply-infra` consumes |
+| `terraform/examples/cce-ha/tfplan` | `plan` | The saved plan `apply-infra` consumes |
 | `$LITELLM_DEPLOY_HOME/out/verification/` | `verify-ui` | `litellm-ui.html`, `litellm-ui.png` evidence |
 | `$LITELLM_DEPLOY_HOME/secrets/hw.env`, `$LITELLM_DEPLOY_HOME/secrets/app.env` | `creds.sh`, operator | Live credentials (0600, gitignored) |
 

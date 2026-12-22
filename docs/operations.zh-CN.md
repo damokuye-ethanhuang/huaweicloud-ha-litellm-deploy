@@ -7,7 +7,7 @@
 ```bash
 kubectl -n litellm get deploy,pods
 kubectl -n litellm get pdb
-curl -s https://<eip>/health/readiness | jq
+curl -s http://<elb-private-ip>/health/readiness | jq
 ```
 
 readiness 返回内容会报告 `db: connected|disconnected`；访问不到 PostgreSQL 的 Pod 会在几个探测周期内把自己从 ELB 轮询中摘除。
@@ -37,11 +37,13 @@ Postgres connection budget per pod = 1 worker(s) x writer connection_limit 10 = 
 
 ### 工作节点
 
-```hcl
-cce_node_count_per_az = 2
+```yaml
+# deploy-inputs.yaml
+- key: nodes_per_az
+  value: 2
 ```
 
-`terraform apply` 会调整每个节点池。如果改为在控制台手工扩容，需在 CCE 模块中设 `ignore_initial_node_count = true`，避免下次 apply 时 Terraform 改回去。
+然后依次执行 `preflight`、`plan`、`apply-infra`，apply 会调整每个节点池。在控制台手工扩容会被下一次 apply 改回去。
 
 ## 升级 LiteLLM
 
@@ -49,8 +51,8 @@ cce_node_count_per_az = 2
 
 1. 阅读跨越的每个版本的发布说明，留意 "action required" 和迁移变更。
 2. 手动做一次 RDS 备份（或确认自动备份已完成）。
-3. 修改 `terraform.tfvars` 中的 `litellm_version`。
-4. `make app-deploy`。
+3. 修改 `deploy-inputs.yaml` 中的 `litellm_version`（不要改 `terraform.tfvars`，它是生成文件）。
+4. `make deploy-app`。
 
 过程如下：
 
@@ -93,7 +95,7 @@ helm -n litellm rollback litellm <revision>
 | 盐密钥 | **不可以** | 它加密数据库中的 provider 凭据；轮换后这些凭据无法读取 |
 | 数据库密码 | 可以 | 在 RDS 修改 → 更新 Secret → 重启；同时更新 CSMS |
 | Redis 密码 | 可以 | 在 DCS 修改 → 更新 Secret → 重启 |
-| Provider 密钥 | 可以 | 编辑 `$LITELLM_DEPLOY_HOME/secrets/app.env` → `make app-deploy` |
+| Provider 密钥 | 可以 | 编辑 `$LITELLM_DEPLOY_HOME/secrets/app.env` → `make deploy-app` |
 
 主密钥轮换是硬切换：LiteLLM 同一时间只接受一个主密钥。先公告时间窗口，更新 Secret，重启，再给所有使用旧密钥的自动化重新配置。
 
@@ -101,12 +103,12 @@ helm -n litellm rollback litellm <revision>
 
 1. 在 SCM 上传续期后的证书并推送到 ELB。
 2. 把新的 ELB 证书 ID 填入 `certificate_id`。
-3. `terraform apply`，然后 `make app-deploy`（注解会被重写）。
+3. `terraform apply`，然后 `make deploy-app`（注解会被重写）。
 
 验证方式：
 
 ```bash
-openssl s_client -connect <eip>:443 -servername <your-domain> </dev/null 2>/dev/null |
+openssl s_client -connect <elb-private-ip>:443 -servername <your-domain> </dev/null 2>/dev/null |
   openssl x509 -noout -dates -subject
 ```
 

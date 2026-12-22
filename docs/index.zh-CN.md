@@ -182,7 +182,7 @@
 | `out/terraform.tfvars` | preflight | 从 `deploy-inputs.yaml` 推导的模块输入 |
 | `$LITELLM_DEPLOY_HOME/out/helm-values.yaml` | preflight | 模型、fallback、资源、镜像 |
 | `out/bundle.tar.gz` | `--remote` | 给堡垒机的 chart + values + Secret + kubeconfig |
-| `out/tfplan` | `plan` | `apply-infra` 使用的已保存 plan |
+| `terraform/examples/cce-ha/tfplan` | `plan` | `apply-infra` 使用的已保存 plan |
 | `$LITELLM_DEPLOY_HOME/out/verification/` | `verify-ui` | `litellm-ui.html`、`litellm-ui.png` 证据 |
 | `$LITELLM_DEPLOY_HOME/secrets/hw.env`, `$LITELLM_DEPLOY_HOME/secrets/app.env` | `creds.sh`、操作者 | 真实凭据（0600，已 gitignore） |
 
