@@ -178,9 +178,12 @@ output "observability" {
   value = {
     lts_log_group_id  = module.observability.log_group_id
     lts_log_stream_id = module.observability.log_stream_id
-    aom_instance_name = var.metric_backend == "aom" ? local.names["aom"] : null
-    aom_query_url     = var.metric_backend == "aom" ? try(huaweicloud_aom_prom_instance.this[0].prom_http_api_endpoint, null) : null
-    aom_retention     = var.metric_backend == "aom" ? var.aom_retention : null
+    lts_app_stream_id = module.observability.app_log_stream_id
+    # Ingress mode: false until `./scripts/deploy.sh elb-logs` runs after the Ingress exists.
+    elb_access_log_bound = length(huaweicloud_elb_log.this) + length(huaweicloud_elb_log.ingress) > 0
+    aom_instance_name    = var.metric_backend == "aom" ? local.names["aom"] : null
+    aom_query_url        = var.metric_backend == "aom" ? try(huaweicloud_aom_prom_instance.this[0].prom_http_api_endpoint, null) : null
+    aom_retention        = var.metric_backend == "aom" ? var.aom_retention : null
   }
 }
 

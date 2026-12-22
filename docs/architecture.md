@@ -29,7 +29,7 @@ and the deployment phases along the bottom.
 | Private models | VPCEP endpoint subnet | Reaching ModelArts/MaaS without any egress |
 | Secrets | CSMS + generated passwords | No static credentials anywhere |
 | Keys | KMS | RDS volume and node disk encryption. The generated alias carries a two-digit suffix so a re-created test stack does not collide with a key in the 7-day pending-deletion window |
-| Logs | LTS + ELB log association | Access logs without an agent |
+| Logs | LTS: ELB log association + CCE stdout access (ICAgent) | Access logs without an agent; container logs of every namespace |
 | Alerts | Cloud Eye → SMN → email | Opt-in; metric names vary by region |
 
 ## Entry point modes

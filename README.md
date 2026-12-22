@@ -35,7 +35,7 @@ UI. This repository deploys it the way a platform team would actually run it:
 | Egress | NAT gateway + SNAT for private access to model APIs |
 | Secrets | CSMS (Cloud Secret Management) + generated passwords, never committed |
 | Encryption | KMS key for RDS volumes and CCE node disks |
-| Observability | LTS for ELB access logs, optional Cloud Eye alarms + SMN |
+| Observability | LTS for ELB access logs and container stdout, optional Cloud Eye alarms + SMN |
 | Hybrid access | Optional VPN gateway (tunnel stays manual) |
 | Private model access | Optional VPC endpoint for ModelArts / MaaS |
 
@@ -136,6 +136,7 @@ $EDITOR deploy-inputs.yaml      # the only other file you edit
 ./scripts/deploy.sh --remote deploy-app   # helm, executed on the bastion
 ./scripts/deploy.sh gateway               # elb_mode=gateway: wait for Programmed + private ELB IP
 # or: ./scripts/deploy.sh ingress          # elb_mode=ingress (default): converge the CCE Ingress
+#     CONFIRM=yes ./scripts/deploy.sh elb-logs   # then bind that ELB's access log to LTS
 ./scripts/deploy.sh --remote verify       # smoke test, executed on the bastion
 ./scripts/deploy.sh verify-ui             # HTML + screenshot proof through the bastion
 
@@ -341,7 +342,7 @@ terraform -chdir=terraform/examples/cce-ha output -json app_env | jq -r .LITELLM
 | NAT | small, 100 Mbit/s EIP | SNAT for the VPC; optional |
 | KMS | 1 key, 90-day rotation | RDS volumes + node disks; alias has a two-digit suffix |
 | CSMS | 5 secrets | master key, salt key, DB, Redis, Grafana admin |
-| LTS | 30-day retention | ELB access logs |
+| LTS | 30-day retention | ELB access logs, container stdout (all namespaces) |
 | Alarms | off by default | opt-in, see `enable_alarms` |
 
 ## Version baseline
