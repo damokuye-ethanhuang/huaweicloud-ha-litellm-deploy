@@ -169,6 +169,28 @@ script, a Terraform module or a document is missing from it.
 | `docs/huaweicloud-regions.md` | Regions, endpoints, AZ quirks, flavor codes. |
 | `docs/modelarts-intranet.md` | Calling ModelArts over a private endpoint. |
 
+### Chinese translations
+
+Keep each one in step with its English source in the same commit.
+
+| Document | Contents |
+|---|---|
+| `docs/architecture.zh-CN.md` | Chinese translation of [`architecture.md`](architecture.md) |
+| `docs/cost.zh-CN.md` | Chinese translation of [`cost.md`](cost.md) |
+| `docs/credentials.zh-CN.md` | Chinese translation of [`credentials.md`](credentials.md) |
+| `docs/deployment.zh-CN.md` | Chinese translation of [`deployment.md`](deployment.md) |
+| `docs/error-sanitization.zh-CN.md` | Chinese translation of [`error-sanitization.md`](error-sanitization.md) |
+| `docs/huaweicloud-regions.zh-CN.md` | Chinese translation of [`huaweicloud-regions.md`](huaweicloud-regions.md) |
+| `docs/index.zh-CN.md` | Chinese translation of [`index.md`](index.md) |
+| `docs/modelarts-intranet.zh-CN.md` | Chinese translation of [`modelarts-intranet.md`](modelarts-intranet.md) |
+| `docs/operations.zh-CN.md` | Chinese translation of [`operations.md`](operations.md) |
+| `docs/permissions.zh-CN.md` | Chinese translation of [`permissions.md`](permissions.md) |
+| `docs/repository-map.zh-CN.md` | Chinese translation of [`repository-map.md`](repository-map.md) |
+| `docs/security.zh-CN.md` | Chinese translation of [`security.md`](security.md) |
+| `docs/troubleshooting.zh-CN.md` | Chinese translation of [`troubleshooting.md`](troubleshooting.md) |
+| `docs/verification-report-2026-11-27.zh-CN.md` | Chinese translation of [`verification-report-2026-11-27.md`](verification-report-2026-11-27.md) |
+| `docs/windows.zh-CN.md` | Chinese translation of [`windows.md`](windows.md) |
+
 ### `monitoring/`, `secrets/`, `skills/`
 
 | Path | Role |
