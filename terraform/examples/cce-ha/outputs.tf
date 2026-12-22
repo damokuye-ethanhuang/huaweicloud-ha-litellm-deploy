@@ -44,6 +44,17 @@ output "gateway_elb" {
   } : null
 }
 
+output "gateway_tls_enabled" {
+  description = "True when gateway mode serves HTTPS 443 with the certificate from gateway_tls_csms_secret_name."
+  value       = local.gateway_tls != null
+}
+
+output "gateway_tls" {
+  description = "PEM certificate and key for the Gateway's kubernetes.io/tls Secret (sensitive). Null unless gateway_tls_enabled."
+  value       = local.gateway_tls == null ? null : { certificate = local.gateway_tls.certificate, private_key = local.gateway_tls.private_key }
+  sensitive   = true
+}
+
 output "gateway_envoy_image" {
   description = "Envoy proxy image (repository:tag) the Gateway's EnvoyProxy must use. Null unless elb_mode = gateway."
   value       = var.elb_mode == "gateway" ? "swr.${var.region}.myhuaweicloud.com/hwofficial/envoy:${var.envoy_gateway_image_tag}" : ""

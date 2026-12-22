@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 - LTS: container stdout/stderr of every namespace is collected by Terraform (`huaweicloud_lts_cce_access` into a new app stream, host group `k8s-log-<cluster ID>`). No console step remains in `monitoring/README.md`.
 - `./scripts/deploy.sh elb-logs` (`make elb-logs`): ingress mode binds the Ingress-created ELB's access log to LTS. Terraform finds the ELB by its fixed name, so later applies keep the binding and re-bind a re-created Ingress. `destroy.sh` removes the binding before the Ingress goes. Gateway mode has no ELB access log (layer-4 ELB); its request log is Envoy's stdout.
 - `observability` output: `lts_app_stream_id`, `elb_access_log_bound`.
+- Gateway mode can serve HTTPS 443 (optional, off by default): set the Terraform variable `gateway_tls_csms_secret_name` to a CSMS secret holding `{"certificate", "private_key"}` PEM JSON. `deploy-app` (local and `--remote`) creates the `litellm-gateway-tls` kubernetes.io/tls Secret from it and the renderer switches the Gateway listener to HTTPS 443; without it the Gateway stays HTTP 80. The key reaches the bastion only through the per-command tmpfs stream.
 
 ### Changed
 
