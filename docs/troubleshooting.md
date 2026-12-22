@@ -5,7 +5,7 @@
 ### `Error: Unsupported argument`
 
 The provider schema moved. Every module in this repository is validated against
-`huaweicloud/huaweicloud` 1.99.1; if you bump the provider, run
+`huaweicloud/huaweicloud` 1.101.0; if you bump the provider, run
 `terraform validate` before planning.
 
 ### CCE creation times out
@@ -107,7 +107,7 @@ documentation. The four that matter are `kubernetes.io/elb.id`,
 ### ELB returns 502 / 504
 
 1. `kubectl -n litellm get pods` — are all three Ready?
-2. `kubectl -n litellm port-forward svc/litellm 4000:443` and curl
+2. `kubectl -n litellm port-forward svc/litellm 4000:4000` and curl
    `/health/readiness` locally. If that works, the problem is between ELB and
    the nodes (security group or node port), not in LiteLLM.
 3. Check the ELB backend health in the console: if all backends are unhealthy,
@@ -122,7 +122,7 @@ SWR_REGION=cn-north-4 SWR_ORG=my-org ./scripts/mirror-image.sh 1.106.3
 ```
 
 and set `litellm_image_repository` to the SWR path. Also check that the CCE
-node pool can resolve and reach the registry (NAT gateway present).
+node pool can resolve and reach SWR (same region, intranet; no NAT gateway needed).
 
 ### Migration job fails
 
@@ -135,7 +135,7 @@ kubectl -n litellm logs job/litellm-migrate-1
 |---|---|
 | `Can't reach database server` | wrong `DATABASE_URL`, RDS SG, or the database is failing over |
 | `password authentication failed` | secret out of sync with RDS |
-| `P1001` / timeout | NAT or subnet routing missing |
+| `P1001` / timeout | subnet routing or security group blocks 5432 |
 | index build timeout | large `LiteLLM_SpendLogs`; raise `migration.activeDeadlineSeconds` |
 
 After fixing, rerun:
@@ -164,7 +164,7 @@ each pod 4 GiB, which is the documented floor. If you enabled
 The endpoint requires the master key:
 
 ```bash
-curl -H "Authorization: Bearer $LITELLM_MASTER_KEY" https://<eip>/v1/models
+curl -H "Authorization: Bearer $LITELLM_MASTER_KEY" http://<elb-private-ip>/v1/models
 ```
 
 If the key was rotated, update the Secret and restart the deployment.
@@ -198,8 +198,8 @@ confirm the pod actually received the variable:
 kubectl -n litellm exec deploy/litellm -- printenv REDIS_SSL
 ```
 
-Set `redis_ssl_enable = false` in `deploy-inputs.yaml` only if DCS is configured
-without TLS; mixing the two is the usual cause of `redis: disconnected`.
+TLS is controlled by the Terraform variable `dcs_ssl_enable` (default `false`);
+the DCS instance and `REDIS_SSL` must match, or you get `redis: disconnected`.
 
 ### Provider credentials stopped working
 

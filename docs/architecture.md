@@ -241,10 +241,10 @@ half-upgraded fleet.
 - **Single region.** Multi-region active/active is out of scope; the LiteLLM
   docs describe a shared-database multi-region topology if you need it.
 - **Single NAT gateway (when enabled).** Egress is an AZ-scoped dependency.
-- **Gateway mode has no listener ACL and no TLS in this chart.** Source
-  restriction is VPC-level only. Choose Ingress mode when either is mandatory.
-- **Gateway mode is HTTP-only.** TLS/mTLS on the Gateway API path is future
-  work, not a configuration flag that already works.
+- **Gateway mode has no listener ACL.** Source restriction is VPC-level only.
+  Choose Ingress mode when a listener ACL is mandatory.
+- **Gateway mode has no mTLS.** TLS is optional (HTTPS 443 with a CSMS
+  certificate); mutual authentication is not implemented.
 - **No autoscaling by default.** LiteLLM replicas take minutes to become
   useful, so HPA is opt-in and CPU-based only.
 - **Cloud Eye alarms are opt-in.** Metric names and dimensions differ between
