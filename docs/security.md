@@ -168,7 +168,8 @@ in the operator's home directory.
 
 ## Logging and audit
 
-- ELB access logs go to LTS (`huaweicloud_elb_log`).
+- ELB access logs go to LTS (`huaweicloud_elb_log`; ingress mode binds after `./scripts/deploy.sh elb-logs`). Gateway mode uses a layer-4 ELB, which has no access log: Envoy's access log on stdout is the request record.
+- Container stdout/stderr of every namespace goes to LTS (`huaweicloud_lts_cce_access`).
 - LiteLLM writes spend logs and request metadata to PostgreSQL; set a retention
   policy if the table grows.
 - Alerts and dashboards ship in `monitoring/`; import them rather than writing

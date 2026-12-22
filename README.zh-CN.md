@@ -30,7 +30,7 @@ LiteLLM 用一个 OpenAI 兼容端点统一 100+ 模型提供商，提供虚拟 
 | 出网 | NAT 网关 + SNAT，私有访问模型 API |
 | 密钥 | CSMS + 每次部署随机生成，不入库 |
 | 加密 | KMS 加密 RDS 卷与 CCE 节点盘 |
-| 可观测 | LTS 采集 ELB 访问日志，可选 CES 告警 + SMN |
+| 可观测 | LTS 采集 ELB 访问日志和容器标准输出，可选 CES 告警 + SMN |
 | 混合云 | 可选 VPN 网关（隧道手工对接） |
 | 内网推理 | 可选 ModelArts VPCEP 私网接入 |
 
@@ -131,6 +131,7 @@ $EDITOR deploy-inputs.yaml      # 另一个需要改的文件
 ./scripts/deploy.sh --remote deploy-app   # 在堡垒机上跑 helm
 ./scripts/deploy.sh gateway               # elb_mode=gateway：等 Programmed + 私网 ELB IP
 # 或：./scripts/deploy.sh ingress          # elb_mode=ingress（默认）：收敛 CCE Ingress
+#     CONFIRM=yes ./scripts/deploy.sh elb-logs   # 再把这个 ELB 的访问日志绑定到 LTS
 ./scripts/deploy.sh --remote verify       # 在堡垒机上做 smoke
 ./scripts/deploy.sh verify-ui             # 通过堡垒机取 HTML + 截图取证
 
