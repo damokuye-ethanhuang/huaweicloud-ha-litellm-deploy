@@ -32,8 +32,8 @@ HA flavor whose master machine type is offered in all three of `2d/2e/2f`
 fee — check the price calculator for the current number rather than scaling this
 one, and drop to `cce.s2.small` if you can accept a two-AZ control plane.
 
-This repository's defaults are lighter than the reference: `c7.xlarge.4`
-workers (4 vCPU / 16 GiB) and a 2 GB Redis. Expect less than the numbers above,
+This repository's defaults are lighter than the reference: `x1.8u.16g`
+workers (8 vCPU / 16 GiB) and a 2 GB Redis. Expect less than the numbers above,
 and measure with the calculator.
 
 ## What actually drives the bill

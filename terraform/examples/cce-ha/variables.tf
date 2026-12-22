@@ -359,9 +359,9 @@ variable "cce_cluster_version" {
 }
 
 variable "cce_node_flavor" {
-  description = "Worker node flavor (region specific)."
+  description = "Worker node flavor (region specific). Default x1.8u.16g (8C16G) is the verified size: 4-core flavors leave ~670m after CCE system pods, too little for the 1 vCPU gateway pod."
   type        = string
-  default     = "c7.xlarge.4"
+  default     = "x1.8u.16g"
 }
 
 variable "cce_node_count_per_az" {
