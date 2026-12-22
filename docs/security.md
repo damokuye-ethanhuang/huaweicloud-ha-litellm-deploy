@@ -76,7 +76,7 @@ state files on laptops longer than necessary.
 | SSH | only to the bastion, only from `bastion_ssh_cidrs` |
 | Public surface | exactly one: the bastion EIP |
 | Pod egress | NAT gateway (only if model endpoints need public internet); pods never get public IPs |
-| TLS | Ingress mode: `enable_https` with an ELB certificate; disabling it is a lab switch. Gateway mode: HTTP only in this chart |
+| TLS | Ingress mode: `enable_https` with an ELB certificate; disabling it is a lab switch. Gateway mode: HTTP 80 by default; HTTPS 443 when `gateway_tls_csms_secret_name` names a CSMS certificate |
 | Trusted proxies | `trusted_proxy_ranges` rendered to match the VPC CIDR |
 
 In **Ingress mode** the allow-list is applied on the **listener**, not on the
