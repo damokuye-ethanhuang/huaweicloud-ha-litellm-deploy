@@ -5,7 +5,7 @@
 ```bash
 kubectl -n litellm get deploy,pods
 kubectl -n litellm get pdb
-curl -s https://<eip>/health/readiness | jq
+curl -s http://<elb-private-ip>/health/readiness | jq
 ```
 
 The readiness payload reports `db: connected|disconnected`; a pod that cannot
@@ -40,13 +40,14 @@ the database ceiling, not from CPU alone: LiteLLM needs minutes to become ready
 
 ### Worker nodes
 
-```hcl
-cce_node_count_per_az = 2
+```yaml
+# deploy-inputs.yaml
+- key: nodes_per_az
+  value: 2
 ```
 
-`terraform apply` adjusts each node pool. If you scale manually in the console
-instead, set `ignore_initial_node_count = true` in the CCE module to stop
-Terraform from reverting it on the next apply.
+Then run `preflight`, `plan` and `apply-infra`; the apply adjusts each node pool.
+A manual change in the console is reverted by the next apply.
 
 ## Upgrading LiteLLM
 
@@ -55,8 +56,8 @@ Migrations run before the rollout, and the database is not downgrade-safe.
 1. Read the release notes for every version you cross. Look for "action
    required" and migration changes.
 2. Take a manual RDS backup (or verify the automated one finished).
-3. Change `litellm_version` in `terraform.tfvars`.
-4. `make app-deploy`.
+3. Change `litellm_version` in `deploy-inputs.yaml` (never edit `terraform.tfvars`; it is generated).
+4. `make deploy-app`.
 
 What happens:
 
@@ -106,7 +107,7 @@ Restore procedure:
 | Salt key | **No** | It encrypts provider credentials in the database; rotating it makes them unreadable |
 | DB password | Yes | Change in RDS → update Secret → restart; also update CSMS |
 | Redis password | Yes | Change in DCS → update Secret → restart |
-| Provider keys | Yes | Edit `$LITELLM_DEPLOY_HOME/secrets/app.env` → `make app-deploy` |
+| Provider keys | Yes | Edit `$LITELLM_DEPLOY_HOME/secrets/app.env` → `make deploy-app` |
 
 Master key rotation is a hard cutover: LiteLLM accepts one master key at a
 time. Announce the window, update the Secret, restart, then re-issue any
@@ -116,12 +117,12 @@ automation that used the old key.
 
 1. Upload the renewed certificate in SCM and push it to ELB.
 2. Put the new ELB certificate ID in `certificate_id`.
-3. `terraform apply` then `make app-deploy` (the annotation is rewritten).
+3. `terraform apply` then `make deploy-app` (the annotation is rewritten).
 
 Verify with:
 
 ```bash
-openssl s_client -connect <eip>:443 -servername <your-domain> </dev/null 2>/dev/null |
+openssl s_client -connect <elb-private-ip>:443 -servername <your-domain> </dev/null 2>/dev/null |
   openssl x509 -noout -dates -subject
 ```
 
